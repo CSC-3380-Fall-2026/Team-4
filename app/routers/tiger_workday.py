@@ -12,7 +12,9 @@ What a sync saves, with no schema change:
   "workday_imported": [section keys]}; that marker finds the schedule even
   after a rename, and an edited or deleted class is left alone. A deleted
   schedule is created again with every class.
-- the last sync time: in the student's own account metadata.
+- the last sync time, and the credit hours satisfying the degree and each
+  program (when the progress page showed them): in the student's own
+  account metadata. A sync that could not read the totals keeps the old ones.
 """
 
 import logging
@@ -34,6 +36,7 @@ from models.tiger_schedules import (
 )
 from models.tiger_session import Session
 from models.tiger_workday import (
+    DegreeProgress,
     WorkdayData,
     WorkdaySection,
     WorkdayStatus,
@@ -219,11 +222,28 @@ def import_schedule(session: Session, term: WorkdayTerm) -> tuple[str, int, bool
     return schedule.name, added, created
 
 
-def mark_synced(session: Session) -> str:
-    """Record the sync time in the student's own account metadata.
+def metadata(stamp: str, progress: DegreeProgress | None) -> dict[str, Any]:
+    """Build the account metadata one sync writes.
+
+    Args:
+        stamp: The sync time.
+        progress: Degree credit hours, or None to leave the saved ones.
+
+    Returns:
+        Metadata keys to merge into the account.
+    """
+    data: dict[str, Any] = {tiger_workday_browser.SYNCED_KEY: stamp}
+    if progress is not None:
+        data[tiger_workday_browser.PROGRESS_KEY] = progress.model_dump()
+    return data
+
+
+def mark_synced(session: Session, progress: DegreeProgress | None = None) -> str:
+    """Record the sync time and degree progress in the student's own account metadata.
 
     Args:
         session: The verified student.
+        progress: Degree credit hours to keep, or None to keep the saved ones.
 
     Returns:
         The sync time as an ISO UTC string.
@@ -236,7 +256,7 @@ def mark_synced(session: Session) -> str:
                 "apikey": os.environ["SUPABASE_KEY"],
                 "Authorization": f"Bearer {session.token}",
             },
-            json={"data": {tiger_workday_browser.SYNCED_KEY: stamp}},
+            json={"data": metadata(stamp, progress)},
             timeout=10,
         ).raise_for_status()
     except requests.RequestException:
@@ -281,7 +301,8 @@ def save_sync(session: Session, data: WorkdayData, reset: bool) -> WorkdaySync:
         classes_added=sum(added for _, added, _ in imports),
         schedule=", ".join(name for name, _, _ in imports),
         schedule_created=any(created for _, _, created in imports),
-        last_sync=mark_synced(session),
+        progress=data.progress,
+        last_sync=mark_synced(session, data.progress),
     )
 
 

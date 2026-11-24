@@ -2,10 +2,11 @@
 
 from datetime import date, datetime, timezone
 from typing import Any, get_args
-from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 
+import terms
+from terms import ZONE, current_semester
 from models.tiger_session import Session
 from routers.tiger_profiles import session_profile
 from routers.tiger_friends_store import shared_rows
@@ -19,7 +20,6 @@ from models.tiger_schedules import (
     UserBase,
 )
 
-ZONE: ZoneInfo = ZoneInfo("America/Chicago")
 TABLE: str = "schedules"
 SHARED_FIELDS: str = "id,user_id,name,semester,color,sections,commitments"
 COLORS: tuple[str, ...] = get_args(ScheduleColor)
@@ -30,21 +30,6 @@ CONFLICT: str = (
     "This schedule was changed somewhere else, maybe in another tab. "
     "Reload the page and try again."
 )
-TERMS: tuple[tuple[int, str], ...] = ((6, "Spring"), (8, "Summer"), (13, "Fall"))
-
-
-def current_semester(today: date | None = None) -> str:
-    """Name the academic term that contains a date.
-
-    Args:
-        today: Date to name, or None for today in Baton Rouge.
-
-    Returns:
-        A label such as "Fall 2026".
-    """
-    day = today or datetime.now(ZONE).date()
-    term = next(name for end, name in TERMS if day.month < end)
-    return f"{term} {day.year}"
 
 
 def schedule_semester(schedule: Schedule) -> str:
@@ -58,6 +43,62 @@ def schedule_semester(schedule: Schedule) -> str:
     """
     classes = [item for item in schedule.events if isinstance(item, Classes)]
     return classes[0].semester if classes else current_semester()
+
+
+def term_of(schedule: Schedule) -> terms.TermKey | None:
+    """Read which term a schedule is for from the classes on it.
+
+    Args:
+        schedule: Any schedule.
+
+    Returns:
+        The (year, season) of its first class with a readable term, or
+        None for a schedule without one, such as a list of commitments.
+    """
+    for item in schedule.events:
+        if isinstance(item, Classes) and (key := terms.term_key(item.semester)):
+            return key
+    return None
+
+
+def current_schedule(
+    schedules: list[Schedule], today: date | None = None
+) -> Schedule | None:
+    """Pick the schedule for the term under way.
+
+    Students keep schedules for several terms (Workday adds one per
+    registered term), so the first one is not always this semester's.
+
+    Args:
+        schedules: The student's schedules in creation order.
+        today: Date that decides the term, or None for today.
+
+    Returns:
+        This term's schedule; else the first with no term; else the
+        soonest upcoming term's; else the first; None without schedules.
+    """
+    now = terms.term_key(current_semester(today))
+    keyed = [(term_of(item), item) for item in schedules]
+    found = next((item for key, item in keyed if key == now), None)
+    found = found or next((item for key, item in keyed if key is None), None)
+    return found or next_schedule(schedules, today) or next(iter(schedules), None)
+
+
+def next_schedule(
+    schedules: list[Schedule], today: date | None = None
+) -> Schedule | None:
+    """Pick the schedule for the soonest term that has not started.
+
+    Args:
+        schedules: The student's schedules.
+        today: Date that decides the current term, or None for today.
+
+    Returns:
+        The soonest later term's schedule, or None when there is none.
+    """
+    now = terms.term_key(current_semester(today)) or (0, 0)
+    later = [(key, item) for item in schedules if (key := term_of(item)) and key > now]
+    return min(later, key=lambda pair: pair[0])[1] if later else None
 
 
 def to_row(schedule: Schedule) -> dict[str, Any]:

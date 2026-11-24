@@ -80,7 +80,6 @@
                     <tr>
                         <th scope="col">COURSE</th>
                         <th scope="col">CREDITS</th>
-                        <th scope="col">CURRENT</th>
                         <th scope="col">EXPECTED</th>
                         <th scope="col"><span class="visually-hidden">Actions</span></th>
                     </tr>
@@ -105,9 +104,6 @@
                                    name="course_credit" value="{{ row.credit }}" type="text"
                                    inputmode="numeric" maxlength="12" placeholder="0">
                         </td>
-
-                        {# TODO: we don't save a current grade for each class, so this column is a dash for now #}
-                        <td class="current-grade">—</td>
 
                         <td>
                             <label class="visually-hidden" for="course-grade-{{ loop.index0 }}">
@@ -230,10 +226,10 @@
     </section>
 </form>
 
-<div class="planning-bottom">
-    {# ---------- bottom left: courses from the first saved schedule ---------- #}
-    <section class="page-card spring-card">
-        {% set saved = schedules[0] if schedules else none %}
+<div class="planning-bottom{% if progress and progress.overall %} has-picture{% endif %}">
+    {# ---------- bottom: next term's saved schedule (or this term's when none is saved) ---------- #}
+    {% set saved, plan_term, is_next = plan %}
+    <section class="page-card spring-card" id="plan-preview">
         {% set total = namespace(credits=0, classes=0) %}
         {% if saved %}
             {% for event in saved.events %}
@@ -246,8 +242,8 @@
 
         <div class="spring-top">
             <div>
-                <h2>A head start on spring</h2>
-                <p class="card-sub">{{ saved.name if saved else 'No saved schedule' }} · Draft plan</p>
+                <h2>{% if is_next and plan_term %}A head start on {{ plan_term }}{% elif plan_term %}Your {{ plan_term }} plan{% else %}Your saved plan{% endif %}</h2>
+                <p class="card-sub">{{ saved.name if saved else 'No saved schedule' }}</p>
             </div>
             <p class="spring-credits">{{ total.credits }} credits</p>
         </div>
@@ -264,6 +260,10 @@
                         </tr>
                         {% endif %}
                     {% endfor %}
+                {% elif saved %}
+                    <tr>
+                        <td colspan="3">This schedule has no courses yet.</td>
+                    </tr>
                 {% else %}
                     <tr>
                         <td colspan="3">No saved schedules yet. Create a schedule to see its courses here.</td>
@@ -278,38 +278,39 @@
         </div>
     </section>
 
-    {# ---------- bottom right: degree progress ---------- #}
-    <section class="page-card picture-card">
+    {# ---------- degree credit hours, from Workday's "My Academic Progress" ---------- #}
+    {% if progress and progress.overall %}
+    {% set overall = progress.overall %}
+    <section class="page-card picture-card" id="degree-picture">
         <div class="picture-top">
             <h2>The bigger picture</h2>
-            <a href="/catalog" aria-label="Open the course catalog">
+            <a href="/profile" aria-label="Sync Workday from your profile">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M9 5l7 7-7 7"/>
                 </svg>
             </a>
         </div>
-        {# TODO: the degree name and the 3 requirement rows are the sample ones from the figma.
-           only the completed number comes from the real saved credit hours #}
-        <p class="card-sub">B.S. Computer Science</p>
+        <p class="card-sub">{{ progress.programs[0].name if progress.programs else 'Your degree' }}</p>
 
-        {% set done = form.completed_credits | int(0) %}
-        {% set percent = (done * 100 / 120) | round | int %}
-        {% if percent > 100 %}{% set percent = 100 %}{% endif %}
+        {% set percent = [100, (overall.satisfying * 100 / overall.required) | round | int] | min if overall.required else 0 %}
         <div class="picture-track"><span style="width: {{ percent }}%;"></span></div>
 
         <div class="picture-totals">
-            <strong>{{ done }} completed</strong>
-            <span>120 required</span>
+            <strong>{{ overall.satisfying }} satisfying{% if overall.in_progress %} · {{ overall.in_progress }} in progress{% endif %}</strong>
+            <span>{{ overall.required }} required</span>
         </div>
 
+        {% if progress.programs %}
         <dl class="picture-rows">
-            <div><dt>Major requirements</dt><dd>36 / 60</dd></div>
-            <div><dt>General education</dt><dd>26 / 36</dd></div>
-            <div><dt>Open electives</dt><dd>6 / 24</dd></div>
+            {% for program in progress.programs %}
+            <div><dt>{{ program.name }}</dt><dd>{{ program.satisfying }} / {{ program.required }}</dd></div>
+            {% endfor %}
         </dl>
+        {% endif %}
 
-        <a class="text-link" href="/catalog">See degree requirements <span aria-hidden="true">↗</span></a>
+        <p class="card-sub">From your last Workday sync · credit hours satisfying, transfer credit included.</p>
     </section>
+    {% endif %}
 </div>
 {% endblock %}
 {% block scripts %}

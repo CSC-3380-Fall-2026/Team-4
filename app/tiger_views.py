@@ -10,6 +10,8 @@ from fastapi.templating import Jinja2Templates
 from lucide import lucide_icon
 from markupsafe import Markup
 
+import terms
+
 APP_DIR: Path = Path(__file__).resolve().parent
 CSRF_COOKIE: str = "tiger_csrf"
 templates: Jinja2Templates = Jinja2Templates(
@@ -54,6 +56,8 @@ def render_page(
         "search": icons["search"],
         "plus": Markup(lucide_icon("plus", width=18, height=18)),
         "csrf_token": token,
+        "current_term": terms.current_semester(),
+        "today_label": f"{terms.campus_today():%A, %B} {terms.campus_today().day}",
         "profile": None,
         "account_active": bool(
             request.cookies.get("tiger_access")

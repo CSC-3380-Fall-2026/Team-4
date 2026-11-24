@@ -55,7 +55,7 @@ def sync(fake_db: FakeDatabase, monkeypatch: pytest.MonkeyPatch, raw: dict, path
     fake_db.rows("profiles").append(copy.deepcopy(SAVED))
     monkeypatch.setattr(tiger_workday_browser, "workday_ready", lambda: True)
     monkeypatch.setattr(tiger_workday_browser, "read_workday", lambda user_id: raw)
-    monkeypatch.setattr(tiger_workday, "mark_synced", lambda session: "2026-01-01T00:00:00+00:00")
+    monkeypatch.setattr(tiger_workday, "mark_synced", lambda session, progress=None: "2026-01-01T00:00:00+00:00")
     response = TestClient(app).post(
         f"/api/workday/{path}", headers={"Authorization": "Bearer token-jordan"}
     )
@@ -123,7 +123,7 @@ def workday(fake_db: FakeDatabase, monkeypatch: pytest.MonkeyPatch) -> dict:
     fake_db.rows("profiles").append({"id": "jordan", "courses": []})
     monkeypatch.setattr(tiger_workday_browser, "workday_ready", lambda: True)
     monkeypatch.setattr(tiger_workday_browser, "read_workday", lambda user_id: copy.deepcopy(pages))
-    monkeypatch.setattr(tiger_workday, "mark_synced", lambda session: "2026-01-01T00:00:00+00:00")
+    monkeypatch.setattr(tiger_workday, "mark_synced", lambda session, progress=None: "2026-01-01T00:00:00+00:00")
     return pages
 
 

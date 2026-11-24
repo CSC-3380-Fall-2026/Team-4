@@ -10,6 +10,8 @@ from grade_scale import GRADE_POINTS
 from models.tiger_profiles import ProfileCourse
 from models.tiger_schedules import WEEKDAYS, Weekday
 from models.tiger_workday import (
+    DegreeProgress,
+    ProgramProgress,
     WorkdayData,
     WorkdayPages,
     WorkdaySection,
@@ -18,6 +20,8 @@ from models.tiger_workday import (
 )
 
 UNKNOWN_TERM: str = "Unknown term"
+SATISFYING: str = "Credit Hours Satisfying"
+OVERALL: str = "Overall Academic Progress"
 TRANSFER_TERM: str = "Transfer Credit"
 DAY_NAMES: dict[str, Weekday] = {
     **{day.lower(): day for day in WEEKDAYS},
@@ -457,6 +461,50 @@ def open_periods(courses: list[WorkdayTable], today: date) -> list[str]:
     return [max(periods, key=lambda period: term_dates(period)[1])] if periods else []
 
 
+def program_totals(name: str, row: dict[str, str]) -> ProgramProgress:
+    """Read one row of credit-hour totals.
+
+    Args:
+        name: Program name, or "" for the overall total.
+        row: Row with the Credit Hours Defined, in Progress and Satisfying
+            columns.
+
+    Returns:
+        The totals as whole credit hours; unreadable cells count as 0.
+    """
+    return ProgramProgress(
+        name=name,
+        required=whole_credits(row.get("Credit Hours Defined")) or 0,
+        in_progress=whole_credits(row.get("Credit Hours in Progress")) or 0,
+        satisfying=whole_credits(row.get(SATISFYING)) or 0,
+        status=row.get("Status", "").strip(),
+    )
+
+
+def degree_progress(progress: list[WorkdayTable]) -> DegreeProgress | None:
+    """Read the credit hours satisfying the degree and each program.
+
+    Args:
+        progress: Grids from "My Academic Progress".
+
+    Returns:
+        The overall totals and one entry per program (heading minus its
+        " Requirements" suffix), or None when no grid has a Credit Hours
+        Satisfying column.
+    """
+    found = DegreeProgress()
+    for table in progress:
+        row = next((row for row in table.rows if SATISFYING in row), None)
+        if row is None:
+            continue
+        if table.title == OVERALL or not table.semester:
+            found.overall = found.overall or program_totals("", row)
+        else:
+            name = re.sub(r"\s+Requirements$", "", table.semester.strip())
+            found.programs.append(program_totals(name, row))
+    return found if found.overall or found.programs else None
+
+
 def parse_workday(raw: dict[str, Any], today: date) -> WorkdayData:
     """Read one sync's worth of Workday page grids.
 
@@ -466,8 +514,8 @@ def parse_workday(raw: dict[str, Any], today: date) -> WorkdayData:
         today: The date that decides which registered terms are not over.
 
     Returns:
-        GPA, GPA hours, past courses, and the sections of this term and
-        any later one.
+        GPA, GPA hours, past courses, the sections of this term and any
+        later one, and the degree credit hours satisfying.
     """
     pages = WorkdayPages.model_validate(raw)
     gpa, hours = gpa_totals(pages.record)
@@ -479,4 +527,5 @@ def parse_workday(raw: dict[str, Any], today: date) -> WorkdayData:
             WorkdayTerm(name=term_name(period), sections=term_sections(pages.courses, period))
             for period in open_periods(pages.courses, today)
         ],
+        progress=degree_progress(pages.progress),
     )

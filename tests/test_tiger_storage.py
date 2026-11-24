@@ -314,7 +314,7 @@ def test_events_from_schedules(fake_db: FakeDatabase) -> None:
 
     selected = page.select_one("#selected-schedule")
     assert selected.select_one(".stat-number").get_text(strip=True) == "3"
-    assert "credits across 1 classes" in selected.get_text(" ", strip=True)
+    assert "credits across 1 class" in selected.get_text(" ", strip=True)
     assert "Fall 2026" in page.select_one(".top-semester").get_text()
 
 
@@ -373,7 +373,7 @@ def test_dashboard_profile(fake_db: FakeDatabase) -> None:
 
     assert page.select_one(
         ".stat-gold .stat-number"
-    ).get_text(strip=True) == "45 / 120"
+    ).get_text(strip=True) == "45"
 
 
 def test_dashboard_storage_down(fake_db: FakeDatabase) -> None:
@@ -415,6 +415,7 @@ def test_semester_uses_campus_time(monkeypatch: pytest.MonkeyPatch) -> None:
     Args:
         monkeypatch: Fixture that freezes the clock.
     """
+    import terms
     from routers import tiger_schedules_store
 
     instant = datetime(2026, 6, 1, 3, 0, tzinfo=ZoneInfo("UTC"))
@@ -428,8 +429,8 @@ def test_semester_uses_campus_time(monkeypatch: pytest.MonkeyPatch) -> None:
         def today(cls):
             return instant.date()  # a server clock running on UTC, as on Vercel
 
-    monkeypatch.setattr(tiger_schedules_store, "datetime", Frozen)
-    monkeypatch.setattr(tiger_schedules_store, "date", Frozen)
+    monkeypatch.setattr(terms, "datetime", Frozen)
+    monkeypatch.setattr(terms, "date", Frozen)
     assert tiger_schedules_store.current_semester() == "Spring 2026"
 
 
@@ -555,7 +556,7 @@ def test_dashboard_counts_earned_hours(fake_db: FakeDatabase) -> None:
         {"id": "alice", "gpa": 3.2, "completed_credit_hours": 15, "courses": courses}
     )
     page = BeautifulSoup(browser("token-alice").get("/dashboard").text, "html.parser")
-    assert page.select_one(".stat-gold .stat-number").get_text(strip=True) == "24 / 120"
+    assert page.select_one(".stat-gold .stat-number").get_text(strip=True) == "24"
 
 
 def test_login_sets_refresh_cookie(fake_db: FakeDatabase) -> None:

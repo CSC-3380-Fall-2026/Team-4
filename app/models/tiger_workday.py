@@ -64,6 +64,39 @@ class WorkdaySection(BaseModel):
     location: str = ""
 
 
+class ProgramProgress(BaseModel):
+    """Credit hours toward one program, as "My Academic Progress" totals them.
+
+    Attributes:
+        name: Program name, such as "Computer Science - BS"; empty for the
+            overall total.
+        required: Credit Hours Defined, the hours the program needs.
+        in_progress: Credit Hours in Progress, from registered classes.
+        satisfying: Credit Hours Satisfying, completed hours that count,
+            including transfer and exam credit.
+        status: Workday's status, such as "Not Satisfied".
+    """
+
+    name: str = ""
+    required: int = Field(default=0, ge=0)
+    in_progress: int = Field(default=0, ge=0)
+    satisfying: int = Field(default=0, ge=0)
+    status: str = ""
+
+
+class DegreeProgress(BaseModel):
+    """Overall and per-program credit hours from "My Academic Progress".
+
+    Attributes:
+        overall: The "Overall Academic Progress" totals, or None when the
+            page had no such grid.
+        programs: One entry per major or minor, in page order.
+    """
+
+    overall: ProgramProgress | None = None
+    programs: list[ProgramProgress] = Field(default_factory=list)
+
+
 class WorkdayTerm(BaseModel):
     """One registered term that is not over yet.
 
@@ -85,12 +118,15 @@ class WorkdayData(BaseModel):
         courses: Past courses with term and grade set, oldest term first;
             in-progress ones left out.
         terms: This term and any later registered one, earliest first.
+        progress: Credit hours satisfying the degree and each program, or
+            None when the progress page showed no totals.
     """
 
     gpa: float | None = Field(default=None, ge=0, le=4.3)
     completed_credit_hours: int = Field(default=0, ge=0)
     courses: list[ProfileCourse] = Field(default_factory=list)
     terms: list[WorkdayTerm] = Field(default_factory=list)
+    progress: DegreeProgress | None = None
 
 
 class WorkdayStatus(BaseModel):
@@ -119,6 +155,7 @@ class WorkdaySync(BaseModel):
             without a registered term.
         schedule_created: True when this sync created one of them, also
             when the student had deleted it.
+        progress: Degree credit hours read by this sync, or None.
         last_sync: UTC time of this sync.
     """
 
@@ -128,4 +165,5 @@ class WorkdaySync(BaseModel):
     classes_added: int
     schedule: str
     schedule_created: bool
+    progress: DegreeProgress | None = None
     last_sync: str

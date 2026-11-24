@@ -11,7 +11,13 @@ from grade_scale import GRADE_POINTS
 from models.tiger_planning import CourseRow, PlanningForm, PlanningResult
 from models.tiger_schedules import Classes, Schedule
 from models.tiger_session import Session
-from routers import tiger_planning_gpa, tiger_profiles, tiger_schedules_store
+import terms
+from routers import (
+    tiger_planning_gpa,
+    tiger_profiles,
+    tiger_schedules_store,
+    tiger_workday_browser,
+)
 from routers.tiger_planning_gpa import MAX_ROWS, calculate_plan, read_form
 from tiger_auth import require_login
 from tiger_views import render_page, valid_token
@@ -107,6 +113,28 @@ def schedule_options(session: Session) -> tuple[list[Schedule], str]:
             "Saved schedules could not be loaded. "
             "You can still enter courses manually."
         )
+
+
+def upcoming_plan(schedules: list[Schedule]) -> tuple[Schedule | None, str, bool]:
+    """Pick the saved schedule the "head start" card describes.
+
+    Args:
+        schedules: The student's schedules.
+
+    Returns:
+        Next term's schedule when there is one (such as a spring
+        registration synced from Workday), else this term's; its term name
+        ("" when its classes name none); and True when it is next term's.
+    """
+    upcoming = tiger_schedules_store.next_schedule(schedules)
+    chosen = upcoming or tiger_schedules_store.current_schedule(schedules)
+    if chosen is None:
+        return None, "", False
+    term = next(
+        (terms.term_label(item.semester) for item in chosen.events if isinstance(item, Classes)),
+        "",
+    )
+    return chosen, term, upcoming is not None
 
 
 def schedule_courses(session: Session, schedule_id: str) -> list[Classes]:
@@ -320,6 +348,8 @@ def planning_page(
         max_rows=MAX_ROWS,
         example=example,
         schedules=schedules,
+        plan=upcoming_plan(schedules),
+        progress=tiger_workday_browser.saved_progress(session),
         schedule_id="",
         schedule_error=schedule_error,
         profile_error=profile_error,
@@ -376,6 +406,8 @@ async def submit_plan(
         example=False,
         unsaved=unsaved,
         schedules=schedules,
+        plan=upcoming_plan(schedules),
+        progress=tiger_workday_browser.saved_progress(session),
         schedule_id=schedule_id,
         schedule_error=schedule_error if action == "load_schedule" else "",
         profile_error="",

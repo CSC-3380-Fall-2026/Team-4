@@ -12,8 +12,10 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from pydantic import ValidationError
+
 from models.tiger_session import Session
-from models.tiger_workday import WorkdayStatus
+from models.tiger_workday import DegreeProgress, WorkdayStatus
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page
@@ -32,6 +34,7 @@ HEADER_TITLE: str = '[data-automation-id="pageHeaderTitleText"]'
 SIGNED_IN: str = f'[data-automation-id="navigationItem"], {GRID_ROW}'
 LOG: logging.Logger = logging.getLogger(__name__)
 SYNCED_KEY: str = "workday_synced_at"
+PROGRESS_KEY: str = "workday_progress"
 
 
 class WorkdayError(Exception):
@@ -58,6 +61,27 @@ def sync_status(session: Session) -> WorkdayStatus:
     """
     stamp = session.meta.get(SYNCED_KEY)
     return WorkdayStatus(available=workday_ready(), connected=bool(stamp), last_sync=stamp)
+
+
+def saved_progress(session: Session) -> DegreeProgress | None:
+    """Read the degree credit hours the last Workday sync saved.
+
+    They come with the verified session's metadata, so no query is needed.
+
+    Args:
+        session: The verified student.
+
+    Returns:
+        The saved totals, or None before a sync that read them, or when
+        the stored value is not in the expected shape.
+    """
+    raw = session.meta.get(PROGRESS_KEY)
+    if not isinstance(raw, dict):
+        return None
+    try:
+        return DegreeProgress.model_validate(raw)
+    except ValidationError:
+        return None
 
 
 def settle(page: "Page") -> None:

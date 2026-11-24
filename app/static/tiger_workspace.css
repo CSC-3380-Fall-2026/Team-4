@@ -158,36 +158,6 @@ h3 {
     padding: 0 20px 7px 20px;
 }
 
-.reminder-card {
-    background: #412b5a;
-    border-radius: 4px;
-    padding: 12px 16px 22px 16px;
-    margin-bottom: 28px;
-    min-height: 135px;
-}
-
-.reminder-title {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    font-size: 16px;
-    font-weight: 600;
-    color: #e9defa;
-    margin-bottom: 12px;
-}
-
-.reminder-title svg {
-    width: 17px;
-    height: 17px;
-}
-
-.reminder-text {
-    font-size: 11px;
-    line-height: 17px;
-    color: #efe8fa;
-    max-width: 140px;
-}
-
 #profile-info {
     border-top: 1px solid #45375d;
     padding-top: 22px;
@@ -318,16 +288,6 @@ h3 {
     white-space: nowrap;
     color: var(--ink);
     margin: 0;
-}
-
-.top-help {
-    margin-left: 24px;
-    color: var(--muted);
-    text-decoration: none;
-}
-
-.top-help:hover {
-    color: var(--purple);
 }
 
 /* ---------- purple banner with the 3 stripes ---------- */
@@ -1005,10 +965,6 @@ h3 {
 
     .nav-link {
         margin-bottom: 4px;
-    }
-
-    .reminder-card {
-        display: none;
     }
 
     #workspace {

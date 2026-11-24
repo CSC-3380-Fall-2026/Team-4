@@ -6,19 +6,30 @@ from datetime import date, datetime, time, timedelta
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+import terms
 from grade_scale import GRADE_POINTS
 from models.tiger_catalog import CourseResult
 from models.tiger_dashboard import (
+    ClassRow,
     DashboardData,
+    GpaPoint,
     ScheduleSummary,
     UpcomingEvent,
 )
+from models.tiger_planning import PlanningResult
+from models.tiger_profiles import ProfileCourse
 from models.tiger_schedules import WEEKDAYS, Classes, Schedule, ScheduleEvent
 from models.tiger_session import Session
 from routers.tiger_catalog import check_prerequisites
+from routers.tiger_free_time import connection_summary
 from routers.tiger_planning import read_forecast
 from routers.tiger_schedules_store import ZONE, current_semester, list_schedules
-from routers import tiger_profiles, tiger_workday, tiger_workday_parsing
+from routers import (
+    tiger_profiles,
+    tiger_workday,
+    tiger_workday_browser,
+    tiger_workday_parsing,
+)
 from routers.tiger_profiles import session_profile
 from tiger_auth import require_login
 from tiger_views import redirect_to, render_page
@@ -26,6 +37,9 @@ from tiger_views import redirect_to, render_page
 logger: logging.Logger = logging.getLogger(__name__)
 WEEKS: int = 6
 LIMIT: int = 6
+BAR_LOW: int = 16
+BAR_HIGH: int = 100
+MAX_BARS: int = 6
 
 
 def occurrence(event: ScheduleEvent, day: date) -> UpcomingEvent:
@@ -97,10 +111,116 @@ def summarize(schedule: Schedule) -> ScheduleSummary:
     classes = [item for item in schedule.events if isinstance(item, Classes)]
     return ScheduleSummary(
         name=schedule.name,
-        semester=classes[0].semester if classes else current_semester(),
+        semester=terms.term_label(classes[0].semester) if classes else current_semester(),
         credit_hours=sum(item.credit for item in classes),
         course_count=len(classes),
     )
+
+
+def clock(value: str) -> str:
+    """Write a 24-hour HH:MM time the way the dashboard shows it.
+
+    Args:
+        value: Time as HH:MM.
+
+    Returns:
+        Text such as "8:30 AM".
+    """
+    moment = time.fromisoformat(value)
+    return f"{(moment.hour % 12) or 12}:{moment.minute:02d} {'AM' if moment.hour < 12 else 'PM'}"
+
+
+def class_rows(schedule: Schedule) -> list[ClassRow]:
+    """List the classes on a schedule with when they meet.
+
+    Args:
+        schedule: The current term's schedule.
+
+    Returns:
+        One row per class, in the order they were added.
+    """
+    return [
+        ClassRow(
+            code=f"{item.department} {item.number}",
+            title=item.title,
+            meets=f"{'/'.join(day[:3] for day in item.days)} · {clock(item.start)}",
+            credits=item.credit,
+        )
+        for item in schedule.events
+        if isinstance(item, Classes)
+    ]
+
+
+def term_totals(courses: list[ProfileCourse]) -> dict[terms.TermKey, tuple[float, int]]:
+    """Add up grade points and GPA hours for each term with letter grades.
+
+    Args:
+        courses: Saved courses with their terms and grades.
+
+    Returns:
+        (grade points, hours) by term; terms the app cannot read, such as
+        transfer credit, and grades off the LSU scale are left out.
+    """
+    totals: dict[terms.TermKey, tuple[float, int]] = {}
+    for course in courses:
+        key = terms.term_key(course.term)
+        grade = tiger_workday_parsing.letter_grade(course.grade)
+        if key is None or grade not in GRADE_POINTS or not course.credits:
+            continue
+        points, hours = totals.get(key, (0.0, 0))
+        totals[key] = (points + GRADE_POINTS[grade] * course.credits, hours + course.credits)
+    return totals
+
+
+def scale_bars(points: list[GpaPoint]) -> list[GpaPoint]:
+    """Give each bar a height, stretched so small GPA changes stay visible.
+
+    Args:
+        points: Bars without heights.
+
+    Returns:
+        The same bars with heights from BAR_LOW to BAR_HIGH pixels.
+    """
+    if not points:
+        return points
+    low = max(0.0, min(point.gpa for point in points) - 0.25)
+    span = (max(point.gpa for point in points) - low) or 1.0
+    for point in points:
+        point.height = round(BAR_LOW + (point.gpa - low) / span * (BAR_HIGH - BAR_LOW))
+    return points
+
+
+def gpa_history(
+    courses: list[ProfileCourse], forecast: PlanningResult | None, term: str
+) -> list[GpaPoint]:
+    """Chart the cumulative GPA after each graded term, then the forecast.
+
+    Args:
+        courses: Saved courses with their terms and grades.
+        forecast: The Planning forecast, or None.
+        term: Name of the term the forecast is for.
+
+    Returns:
+        Up to MAX_BARS bars, oldest first; empty without graded terms or
+        a forecast.
+    """
+    points: list[GpaPoint] = []
+    earned, hours = 0.0, 0
+    for key, (term_points, term_hours) in sorted(term_totals(courses).items()):
+        earned += term_points
+        hours += term_hours
+        label = terms.short_term(f"{terms.SEASONS[key[1]]} {key[0]}")
+        points.append(GpaPoint(label=label, gpa=round(earned / hours, 2)))
+    if forecast is not None:
+        points = points[-(MAX_BARS - 1):]
+        points.append(
+            GpaPoint(
+                label=terms.short_term(term),
+                gpa=round(forecast.cumulative_gpa, 2),
+                projected=True,
+            )
+        )
+    return scale_bars(points[-MAX_BARS:])
 
 
 def current_schedule(schedules: list[Schedule], today: date) -> Schedule:
@@ -141,7 +261,7 @@ def load_schedules(session: Session) -> list[Schedule]:
 
 
 def dashboard_data(session: Session) -> DashboardData:
-    """Collect the student's profile, schedules and forecast for display.
+    """Collect the student's profile, schedules, forecast and friends for display.
 
     Args:
         session: Verified student and their database client.
@@ -150,15 +270,15 @@ def dashboard_data(session: Session) -> DashboardData:
         Real saved values, with honest empty states for anything missing.
     """
     data: DashboardData = DashboardData(forecast=read_forecast(session))
+    courses: list[ProfileCourse] = []
     try:
         profile = session_profile(session)
         data.gpa = profile.gpa
+        courses = tiger_profiles.readable_courses(profile.courses)
         # Degree progress counts transfer and Pass credit; the profile holds GPA hours.
         data.completed_hours = max(
             profile.completed_credit_hours,
-            tiger_workday_parsing.earned_hours(
-                tiger_profiles.readable_courses(profile.courses)
-            ),
+            tiger_workday_parsing.earned_hours(courses),
         )
     except Exception:
         logger.exception("Could not load the profile for the dashboard.")
@@ -167,7 +287,13 @@ def dashboard_data(session: Session) -> DashboardData:
     shown = [current_schedule(schedules, now.date())] if schedules else []
     if shown:
         data.selected = summarize(shown[0])
+        data.classes = class_rows(shown[0])
     data.events = upcoming_events(shown, now)
+    term = data.selected.semester if data.selected else current_semester()
+    data.history = gpa_history(courses, data.forecast, term)
+    data.connection = connection_summary(session, shown[0] if shown else None)
+    progress = tiger_workday_browser.saved_progress(session)
+    data.degree = progress.overall if progress else None
     return data
 
 

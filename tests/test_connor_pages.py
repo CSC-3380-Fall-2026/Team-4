@@ -140,7 +140,7 @@ def test_navigation(client: TestClient) -> None:
         assert response.status_code == 303
         assert response.headers["location"] == destination
     scripts = [tag["src"].split("/static/")[-1] for tag in soup.select("script[src]")]
-    assert scripts == ["js/workday-sync.js?v=1", "js/account.js?v=ts1"]
+    assert scripts == ["js/workday-sync.js?v=3", "js/account.js?v=ts1"]
 
 
 def test_acceptance(client: TestClient) -> None:

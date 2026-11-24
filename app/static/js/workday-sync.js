@@ -12,11 +12,18 @@
         const parts = [
             data.gpa === null ? "no GPA yet" : `GPA ${data.gpa.toFixed(2)}`,
             `${data.completed_credit_hours} credit hours`,
+            ...(data.progress?.overall?.required
+                ? [`${data.progress.overall.satisfying} of ${data.progress.overall.required} degree credit hours satisfying`]
+                : []),
             `${plural(data.courses_added, "course", "courses")} added to your profile`,
         ];
-        if (data.schedule) {
-            const where = data.schedule_created ? "the new schedule" : "the schedule";
-            parts.push(`${plural(data.classes_added, "class", "classes")} added to ${where} “${data.schedule}”`);
+        // One schedule per registered term, so spring shows up next to fall.
+        const terms = data.schedules?.length ? data.schedules : (data.schedule
+            ? [{ schedule: data.schedule, classes_added: data.classes_added, created: data.schedule_created }]
+            : []);
+        for (const term of terms) {
+            const where = term.created ? "the new schedule" : "the schedule";
+            parts.push(`${plural(term.classes_added, "class", "classes")} added to ${where} “${term.schedule}”`);
         }
         return `Imported from Workday: ${parts.join(", ")}.`;
     }

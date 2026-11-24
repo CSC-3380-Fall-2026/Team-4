@@ -1,5 +1,6 @@
 """Schedule page and JSON API, and the scheduling logic behind it."""
 
+import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -18,10 +19,12 @@ from models.tiger_schedules import (
     ScheduleEventData,
     SchedulePageData,
 )
+from models.tiger_free_time import ConnectionSummary
 from models.tiger_session import Session
 from routers import tiger_catalog, tiger_profiles
+from routers import tiger_dashboard
 from routers.tiger_dashboard import ZONE
-from routers.tiger_free_time import page_data
+from routers.tiger_free_time import connection_summary, page_data
 from routers.tiger_schedules_store import (
     current_semester,
     fetch_schedule,
@@ -35,6 +38,7 @@ from tiger_auth import current_session, require_login
 from tiger_views import render_page
 
 DEFAULT_GRADE: float = 0.0
+LOG: logging.Logger = logging.getLogger(__name__)
 
 
 def preset_for(course: dict) -> CoursePreset:
@@ -231,6 +235,26 @@ def check_conflicts(
         )
 
 
+def page_connection(session: Session) -> ConnectionSummary | None:
+    """Find the best time to meet friends for the Schedule page's side card.
+
+    Args:
+        session: The verified student.
+
+    Returns:
+        The summary, or None when schedules could not be read.
+    """
+    try:
+        schedules = list_schedules(session)
+    except Exception:
+        LOG.exception("Could not load schedules for the connection card.")
+        return None
+    # The same schedule the dashboard shows as this term's.
+    today = datetime.now(ZONE).date()
+    mine = tiger_dashboard.current_schedule(schedules, today) if schedules else None
+    return connection_summary(session, mine)
+
+
 router: APIRouter = APIRouter()
 
 
@@ -259,6 +283,7 @@ def schedule_page(
         request,
         "tiger_schedule.html",
         week_days=week_days,
+        connection=page_connection(session),
         profile=tiger_profiles.nav_profile(session),
     )
 
