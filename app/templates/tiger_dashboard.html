@@ -9,8 +9,8 @@
         <p class="stat-label">Cumulative GPA</p>
         <p class="stat-number">{% if data.gpa is not none %}{{ "%.2f" | format(data.gpa) }}{% else %}—{% endif %}</p>
         <p class="stat-note">
-            {% if data.forecast and data.gpa is not none %}
-                {% set change = data.forecast.cumulative_gpa - data.gpa %}
+            {% if data.forecast and data.forecast.current_gpa is not none %}
+                {% set change = data.forecast.cumulative_gpa - data.forecast.current_gpa %}
                 {{ '↑' if change >= 0 else '↓' }} {{ "%.2f" | format(change | abs) }} projected this semester
             {% elif data.forecast %}
                 {{ data.forecast.planned_credits }} planned credit hours
@@ -20,11 +20,20 @@
         </p>
     </section>
 
-    <section class="stat-tile stat-gold">
-        <p class="stat-label">Degree progress</p>
-        {# TODO: 120 is just the normal number of hours for a degree, we don't store the real one #}
-        <p class="stat-number">{{ data.completed_hours }} / 120</p>
-        <p class="stat-note" id="dashboard-profile">credits completed · {{ (data.completed_hours * 100 / 120) | round | int }}%</p>
+    {# Workday's credit hours satisfying the degree (transfer and exam credit included);
+       without a Workday sync, the GPA hours saved on the profile #}
+    <section class="stat-tile stat-gold" id="degree-progress">
+        {% if data.degree and data.degree.required %}
+            <p class="stat-label">Degree progress</p>
+            <p class="stat-number">{{ data.degree.satisfying }} / {{ data.degree.required }}</p>
+            <p class="stat-note" id="dashboard-profile">
+                credits satisfying · {{ [100, (data.degree.satisfying * 100 / data.degree.required) | round | int] | min }}%{% if data.degree.in_progress %} · {{ data.degree.in_progress }} in progress{% endif %}
+            </p>
+        {% else %}
+            <p class="stat-label">Credits completed</p>
+            <p class="stat-number">{{ data.completed_hours }}</p>
+            <p class="stat-note" id="dashboard-profile">GPA credit hours on your record</p>
+        {% endif %}
     </section>
 
     <section class="stat-tile stat-plain" id="selected-schedule">
@@ -32,73 +41,67 @@
         <p class="stat-number">{{ data.selected.credit_hours if data.selected else 0 }}</p>
         <p class="stat-note">
             {% if data.selected %}
-                credits across {{ data.selected.course_count }} classes
+                credits across {{ data.selected.course_count }} {{ 'class' if data.selected.course_count == 1 else 'classes' }}
             {% else %}
                 No schedule selected
             {% endif %}
         </p>
     </section>
 
-    {# SAMPLE DATA from the figma. The dashboard does not get friend free time from the backend yet. #}
-    <section class="stat-tile stat-lilac">
+    {# from the schedules friends shared with you, weekdays 8 AM–5 PM like the Friends page #}
+    {% set connection = data.connection %}
+    <section class="stat-tile stat-lilac" id="shared-free-time">
         <p class="stat-label">Shared free time</p>
-        <p class="stat-number">6.5 hrs</p>
-        <p class="stat-note">with your friends this week</p>
+        {% if connection and connection.sharing %}
+            <p class="stat-number">{{ "%g" | format((connection.free_minutes / 60) | round(1)) }} hrs</p>
+            <p class="stat-note">with {{ connection.sharing }} {{ 'friend' if connection.sharing == 1 else 'friends' }} this week</p>
+        {% else %}
+            <p class="stat-number">—</p>
+            <p class="stat-note">{{ 'Could not load friends right now' if connection is none else 'No friend has shared a schedule yet' }}</p>
+        {% endif %}
     </section>
 </div>
 
 {# ---------- classes + today's schedule ---------- #}
 <div class="dash-middle">
-    <section class="page-card classes-card">
+    <section class="page-card classes-card" id="dashboard-classes">
         <div class="card-top">
             <h2>Your classes</h2>
             <a class="card-link" href="/schedule">View all <span aria-hidden="true">↗</span></a>
         </div>
 
-        {# SAMPLE DATA from the figma. We don't track progress or grades per class yet. #}
+        {% if data.classes %}
         <table class="classes-table">
             <thead>
                 <tr>
                     <th scope="col">COURSE</th>
-                    <th scope="col">PROGRESS</th>
-                    <th scope="col">GRADE</th>
+                    <th scope="col">MEETS</th>
+                    <th scope="col">CREDITS</th>
                 </tr>
             </thead>
             <tbody>
+                {% for row in data.classes %}
                 <tr>
-                    <td><span class="class-mark mark-lilac"></span><span class="class-code">CS 201</span><span class="class-name">Data Structures</span></td>
-                    <td><span class="progress-track"><span class="progress-fill" style="width: 72%;"></span></span><span class="progress-number">72%</span></td>
-                    <td class="class-grade">A−</td>
+                    <td><span class="class-mark {{ loop.cycle('mark-lilac', 'mark-yellow', 'mark-pink') }}"></span><span class="class-code">{{ row.code }}</span><span class="class-name">{{ row.title }}</span></td>
+                    <td class="class-meets">{{ row.meets }}</td>
+                    <td class="class-grade">{{ row.credits }}</td>
                 </tr>
-                <tr>
-                    <td><span class="class-mark mark-yellow"></span><span class="class-code">STAT 210</span><span class="class-name">Applied Statistics</span></td>
-                    <td><span class="progress-track"><span class="progress-fill" style="width: 64%;"></span></span><span class="progress-number">64%</span></td>
-                    <td class="class-grade">B+</td>
-                </tr>
-                <tr>
-                    <td><span class="class-mark mark-lilac"></span><span class="class-code">DES 130</span><span class="class-name">Design Foundations</span></td>
-                    <td><span class="progress-track"><span class="progress-fill" style="width: 82%;"></span></span><span class="progress-number">82%</span></td>
-                    <td class="class-grade">A</td>
-                </tr>
-                <tr>
-                    <td><span class="class-mark mark-pink"></span><span class="class-code">ENG 205</span><span class="class-name">Creative Writing</span></td>
-                    <td><span class="progress-track"><span class="progress-fill" style="width: 70%;"></span></span><span class="progress-number">70%</span></td>
-                    <td class="class-grade">A−</td>
-                </tr>
+                {% endfor %}
             </tbody>
         </table>
+        {% else %}
+            {{ show_message("empty", "No classes yet", "Add courses on the Schedule page, or connect Workday from your profile.", "/schedule", "Open Schedule") }}
+        {% endif %}
     </section>
 
     <section class="page-card today-card" id="upcoming-events">
         <h2>On your schedule</h2>
 
         {% if data.events %}
-            <p class="today-date">{{ data.events[0].starts_at.strftime('%a, %b %d') | upper }}</p>
             <ol class="today-list">
-                {# the figma shows 3, so we only show the next 3 #}
                 {% for event in data.events[:3] %}
                 <li>
-                    <time datetime="{{ event.starts_at.isoformat() }}">{{ event.starts_at.strftime('%H:%M') }}</time>
+                    <time datetime="{{ event.starts_at.isoformat() }}">{{ event.starts_at.strftime('%H:%M') }}<span class="today-day">{{ event.starts_at.strftime('%b %d') | upper }}</span></time>
                     <div class="today-item {{ loop.cycle('mark-lilac', 'mark-lilac', 'mark-yellow') }}">
                         <strong>{{ event.title }}</strong>
                         {% if event.location %}<span>{{ event.location }}</span>{% endif %}
@@ -112,65 +115,28 @@
     </section>
 </div>
 
-{# ---------- gpa chart, heads up, break together ---------- #}
+{# ---------- gpa chart + time with friends ---------- #}
 <div class="dash-bottom">
-    <section class="growth-card">
+    <section class="growth-card" id="gpa-history">
         <h2>Small steps, steady growth.</h2>
-        <p class="growth-sub">Your cumulative GPA over time</p>
+        <p class="growth-sub">Your cumulative GPA after each term, from the grades saved with your courses</p>
 
+        {% if data.history %}
         <div class="growth-bars">
-            {# SAMPLE DATA from the figma. Past semester GPAs are not saved anywhere yet. #}
-            <div class="growth-bar"><span>3.42</span><i style="height: 48px;"></i><small>SP 24</small></div>
-            <div class="growth-bar"><span>3.55</span><i style="height: 60px;"></i><small>FA 24</small></div>
-            <div class="growth-bar"><span>3.61</span><i style="height: 72px;"></i><small>SP 25</small></div>
-
-            {# the yellow bar is real: the forecast from Planning if there is one, or the saved GPA #}
-            {% if data.forecast %}
-                {% set newest = data.forecast.cumulative_gpa %}
-            {% elif data.gpa is not none %}
-                {% set newest = data.gpa %}
-            {% else %}
-                {% set newest = 3.68 %}
-            {% endif %}
-            {% set bar_height = 84 + (newest - 3.68) * 140 %}
-            {% if bar_height < 12 %}{% set bar_height = 12 %}{% endif %}
-            {% if bar_height > 100 %}{% set bar_height = 100 %}{% endif %}
-            <div class="growth-bar growth-now">
-                {% if data.forecast %}
-                    <span id="dashboard-cumulative">{{ "%.2f" | format(newest) }}</span>
-                {% else %}
-                    <span>{{ "%.2f" | format(newest) }}</span>
-                {% endif %}
-                <i style="height: {{ bar_height | round | int }}px;"></i>
-                <small>FA 25</small>
+            {% for point in data.history %}
+            <div class="growth-bar{% if point.projected %} growth-now{% endif %}">
+                <span{% if point.projected %} id="dashboard-cumulative"{% endif %}>{{ "%.2f" | format(point.gpa) }}</span>
+                <i style="height: {{ point.height }}px;"></i>
+                <small>{{ point.label }}{% if point.projected %} · PLAN{% endif %}</small>
             </div>
+            {% endfor %}
         </div>
+        {% else %}
+            <p class="growth-empty">Add your courses with terms and grades on your profile, or sync Workday, to see this chart.</p>
+        {% endif %}
     </section>
 
-    {# SAMPLE DATA from the figma. Assignment due dates are not in the backend yet. #}
-    <section class="page-card headsup-card">
-        <h2>A little heads-up</h2>
-        <ul class="headsup-list">
-            <li>
-                <small>OCT 22</small>
-                <strong>Statistics problem set</strong>
-                <span>STAT 210 · 11:59 PM</span>
-            </li>
-            <li>
-                <small>OCT 24</small>
-                <strong>Portfolio checkpoint</strong>
-                <span>DES 130 · 5:00 PM</span>
-            </li>
-        </ul>
-    </section>
-
-    {# SAMPLE TEXT from the figma. The button goes to the real Friends page. #}
-    <section class="break-card">
-        <p class="break-kicker">MAKE TIME FOR PEOPLE</p>
-        <h2>A break, together?</h2>
-        <p class="break-text">You, Maya, and Jordan are free Tuesday from 2:00–3:30 PM.</p>
-        <a class="page-button" href="/friends">Find a time <span aria-hidden="true">↗</span></a>
-    </section>
+    {% include "components/connection_card.html" %}
 </div>
 
 {# ---------- not in the figma, but it is a working feature so it stays under everything ---------- #}

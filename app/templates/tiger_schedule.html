@@ -6,34 +6,14 @@
    schedule-calendar.js looks inside it for the grid and for #schedule-categories #}
 <div id="schedule-calendar" class="schedule-layout">
     <div class="schedule-main">
-        <div class="schedule-toolbar">
-            {# TODO: only the week view exists right now, Month and Day and the arrows are just the figma buttons #}
-            <div class="view-switch" role="group" aria-label="Calendar view">
-                <button type="button" class="active" aria-pressed="true">Week</button>
-                <button type="button" aria-pressed="false" title="Month view is not built yet">Month</button>
-                <button type="button" aria-pressed="false" title="Day view is not built yet">Day</button>
-            </div>
-
-            <button type="button" class="week-arrow" aria-label="Previous week" title="Not built yet">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-            </button>
-            <button type="button" class="week-arrow" aria-label="Next week" title="Not built yet">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-            </button>
-        </div>
-
         {% include "components/schedule_calendar.html" %}
     </div>
 
     <aside class="schedule-side">
-        {# SAMPLE TEXT from the figma. This page does not load friends' free time yet, the button goes to Friends. #}
-        <section class="window-card">
-            <p class="window-kicker">A WINDOW FOR CONNECTION</p>
-            <h2>Tuesday looks good.</h2>
-            <p class="window-time">2:00–3:30 PM</p>
-            <p class="window-text">You, Maya Chen, and Jordan Lee are all free for 90 minutes.</p>
-            <a class="window-button" href="/friends">Make a plan</a>
-        </section>
+        {# worked out from the schedules friends shared with you (see tiger_free_time.connection_summary) #}
+        {% with card_style = "window" %}
+            {% include "components/connection_card.html" %}
+        {% endwith %}
 
         {# the list is filled in by schedule-calendar.js with one line for each of your schedules #}
         <section class="legend-card">
@@ -137,19 +117,8 @@
 {% endblock %}
 
 {% block scripts %}
-    <script>
-        // put the purple box on today's date like the figma (0 = Monday in our grid)
-        var todayIndex = (new Date().getDay() + 6) % 7;
-        var todayHeading = document.querySelector('[data-heading-day="' + todayIndex + '"]');
-        if (todayHeading) {
-            todayHeading.classList.add("today");
-        }
-    </script>
-    <script src="{{ url_for('static', path='/js/schedule-data.js') }}?v=6" defer></script>
-    <script src="{{ url_for('static', path='/js/schedule-ui.js') }}?v=1" defer></script>
-    <script src="{{ url_for('static', path='/js/schedule-calendar.js') }}?v=4" defer></script>
-    <script src="{{ url_for('static', path='/js/schedule-events.js') }}?v=5" defer></script>
-    <script src="{{ url_for('static', path='/js/schedule-management.js') }}?v=3" defer></script>
-    <script src="{{ url_for('static', path='/js/schedule-comparison.js') }}?v=3" defer></script>
-    <script src="{{ url_for('static', path='/js/schedule.js') }}?v=9" defer></script>
+    <script
+        type="module"
+        src="{{ url_for('static', path='/js/schedule.js') }}?v=ts1"
+    ></script>
 {% endblock %}

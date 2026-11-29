@@ -91,7 +91,7 @@ playwright install chromium
 
 This project uses pytest for automated testing. The tests use an in-memory stand-in for Supabase, so they need no `.env` file and no network.
 
-After setting up the virtual environment and installing the dependencies, run the entire test suite from the project's root folder with:
+After setting up the virtual environment and installing the dependencies (plus `pip install -r requirements-dev.txt`, which the tests need), run the entire test suite from the project's root folder with:
 
 ```bash
 pip install -r requirements-dev.txt
