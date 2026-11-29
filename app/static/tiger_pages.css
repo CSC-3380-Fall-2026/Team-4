@@ -110,6 +110,10 @@
     font-size: 10px;
 }
 
+.classes-card {
+    overflow-y: auto;
+}
+
 .classes-table {
     width: 100%;
     margin-top: 26px;
@@ -177,25 +181,8 @@
     color: var(--ink);
 }
 
-.progress-track {
-    display: inline-block;
-    width: 176px;
-    height: 4px;
-    background: var(--track);
-    border-radius: 4px;
-    vertical-align: middle;
-}
-
-.progress-fill {
-    display: block;
-    height: 4px;
-    background: var(--purple);
-    border-radius: 4px;
-}
-
-.progress-number {
-    margin-left: 17px;
-    font-size: 10px;
+.classes-table .class-meets {
+    font-size: 11px;
     color: var(--muted);
 }
 
@@ -232,6 +219,13 @@
     color: var(--muted);
 }
 
+.today-day {
+    display: block;
+    margin-top: 4px;
+    font-size: 7px;
+    letter-spacing: 0.4px;
+}
+
 .today-item {
     height: 46px;
     padding-left: 14px;
@@ -260,13 +254,13 @@
 
 .dash-bottom {
     display: grid;
-    grid-template-columns: 434fr 348fr 300fr;
+    grid-template-columns: 434fr 300fr;
     gap: 26px;
     margin-top: 25px;
 }
 
 .dash-bottom > section {
-    height: 228px;
+    height: 260px;
 }
 
 .growth-card {
@@ -274,6 +268,7 @@
     border-radius: 3px;
     padding: 18px 24px 0 24px;
     color: white;
+    height: 250px;
 }
 
 .growth-card h2 {
@@ -292,8 +287,9 @@
     display: flex;
     align-items: flex-end;
     gap: 38px;
-    height: 135px;
+    height: 160px;
     padding-left: 11px;
+    margin-top: 12px;
 }
 
 .growth-bar {
@@ -328,47 +324,12 @@
     background: var(--gold);
 }
 
-.dash-bottom .headsup-card {
-    padding-top: 17px;
-}
-
-.headsup-card h2 {
-    font-size: 21px;
-    line-height: 24px;
-}
-
-.headsup-list {
-    list-style: none;
-    padding: 0;
-    margin-top: 25px;
-}
-
-.headsup-list li {
-    margin-bottom: 24px;
-}
-
-.headsup-list small {
-    display: block;
-    font-size: 8px;
-    line-height: 10px;
-    font-weight: 600;
-    color: var(--purple);
-}
-
-.headsup-list strong {
-    display: block;
-    margin-top: 8px;
-    font-size: 13px;
+.growth-empty {
+    margin-top: 28px;
+    max-width: 340px;
+    font-size: 12px;
     line-height: 18px;
-    font-weight: 500;
-}
-
-.headsup-list span {
-    display: block;
-    margin-top: 5px;
-    font-size: 9px;
-    line-height: 12px;
-    color: var(--muted);
+    color: #e1d5f5;
 }
 
 .break-card {
@@ -395,7 +356,7 @@
     margin-top: 14px;
     font-size: 12px;
     line-height: 17px;
-    color: #b08a3c;
+    color: #6f5726;
     max-width: 200px;
 }
 
@@ -448,26 +409,12 @@
 }
 
 .catalog-search input::placeholder {
-    color: #b8afc6;
+    color: #68597d;
 }
 
-.catalog-search input:focus,
-.catalog-term:focus {
+.catalog-search input:focus {
     outline: none;
     border-color: var(--purple);
-}
-
-.catalog-term {
-    width: 180px;
-    padding: 0 30px;
-    appearance: none;
-    background: var(--card) url("tiger_chevron.svg") no-repeat 113px center;
-    border: 1px solid #e9e7ec;
-    border-radius: 3px;
-    color: var(--ink);
-    font-family: var(--body-font);
-    font-size: 12px;
-    cursor: pointer;
 }
 
 .my-plan-button {
@@ -501,25 +448,6 @@
     appearance: none;
     background: var(--track) url("tiger_chevron.svg") no-repeat 104px center;
     text-overflow: ellipsis;
-}
-
-.chip-credits {
-    width: 112px;
-}
-
-.chip-days {
-    width: 161px;
-}
-
-.chip-gold {
-    width: 182px;
-    background: var(--gold);
-    color: var(--ink);
-    font-weight: 500;
-}
-
-.chip-fits {
-    width: 172px;
 }
 
 .chip:focus-visible {
@@ -603,9 +531,10 @@
     font-size: 24px;
     line-height: 28px;
     color: var(--ink);
-    white-space: nowrap;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .course-text {
@@ -615,13 +544,6 @@
     line-height: 17px;
     color: var(--muted);
     overflow: hidden;
-}
-
-.course-time {
-    margin-top: 33px;
-    font-size: 11px;
-    line-height: 14px;
-    color: var(--ink);
 }
 
 .course-card footer {
@@ -634,7 +556,7 @@
 }
 
 .course-card footer span {
-    color: #9a80c9;
+    color: var(--purple);
 }
 
 .course-card footer a {
@@ -682,6 +604,12 @@
     text-align: center;
 }
 
+.projector-load {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
 .soft-select-link {
     display: flex;
     align-items: center;
@@ -723,16 +651,11 @@
 
 .projector-table th:nth-child(3),
 .projector-table td:nth-child(3) {
-    width: 106px;
+    width: 104px;
 }
 
 .projector-table th:nth-child(4),
 .projector-table td:nth-child(4) {
-    width: 104px;
-}
-
-.projector-table th:nth-child(5),
-.projector-table td:nth-child(5) {
     width: 22px;
 }
 
@@ -761,18 +684,13 @@
 }
 
 .plain-input::placeholder {
-    color: #b8afc6;
+    color: #68597d;
 }
 
 .credit-input {
     width: 44px;
     margin-left: 14px;
     text-align: center;
-}
-
-.current-grade {
-    padding-left: 22px;
-    color: var(--muted);
 }
 
 .grade-select {
@@ -826,7 +744,7 @@
 }
 
 .target-field input {
-    width: 64px;
+    width: 76px;
     height: 30px;
     padding: 0 10px;
     background: var(--field);
@@ -991,7 +909,7 @@
 
 .planning-bottom {
     display: grid;
-    grid-template-columns: 736fr 371fr;
+    grid-template-columns: 1fr;
     gap: 27px;
     margin-top: 25px;
 }
@@ -1055,6 +973,11 @@
     font-weight: 500;
 }
 
+/* the degree card only shows after a Workday sync read the progress page */
+.planning-bottom.has-picture {
+    grid-template-columns: 736fr 371fr;
+}
+
 .picture-top {
     display: flex;
     justify-content: space-between;
@@ -1111,7 +1034,8 @@
 .picture-rows div {
     display: flex;
     justify-content: space-between;
-    height: 34px;
+    gap: 12px;
+    min-height: 34px;
     padding-right: 12px;
     font-size: 10px;
     color: var(--muted);
@@ -1126,6 +1050,7 @@
 .picture-card .text-link {
     font-size: 10px;
 }
+
 
 /* =====================================================
    PROFILE
@@ -1150,10 +1075,6 @@
 
 .profile-left .page-card {
     padding-bottom: 23px;
-}
-
-.profile-left .academic-card {
-    padding-bottom: 62px;
 }
 
 .profile-left .field-grid {
@@ -1185,32 +1106,6 @@
 
 .record-card textarea {
     min-height: 110px;
-}
-
-.privacy-card {
-    padding-bottom: 23px;
-}
-
-.privacy-card h2 {
-    margin-bottom: 48px;
-}
-
-.privacy-card .switch-row {
-    height: 77px;
-    padding: 16px 22px 0 0;
-    border-top: 1px solid var(--card-line);
-}
-
-.privacy-card h2 + .switch-row {
-    border-top: 0;
-}
-
-.privacy-card .switch-row input {
-    right: 22px;
-}
-
-.privacy-card .switch-row i {
-    margin-top: 2px;
 }
 
 .transcript-card {
@@ -1247,6 +1142,12 @@
     background: #d3c6e3;
 }
 
+/* the file input inside is visually hidden, so the label shows its focus */
+.upload-button:focus-within {
+    outline: 2px solid var(--purple);
+    outline-offset: 2px;
+}
+
 .transcript-card .page-button {
     align-self: flex-end;
     width: 128px;
@@ -1269,6 +1170,62 @@
     width: 148px;
 }
 
+.workday-card p {
+    margin-top: 12px;
+}
+
+.workday-card #workday-progress:empty {
+    margin-top: 0;
+}
+
+.workday-card #workday-last {
+    font-size: 12px;
+}
+
+.workday-card #workday-progress {
+    font-size: 12px;
+    color: var(--ink);
+}
+
+.workday-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.workday-card .page-button:disabled,
+.workday-card .secondary-button:disabled {
+    opacity: 0.6;
+    cursor: progress;
+}
+
+.term-gpa-table {
+    width: 100%;
+    margin: 16px 0 8px;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.term-gpa-table th {
+    padding: 0 0 6px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted-dark);
+}
+
+.term-gpa-table td {
+    padding: 10px 0;
+    border-top: 1px solid var(--card-line);
+}
+
+.term-gpa-table th:last-child,
+.term-gpa-table td:last-child {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
 /* =====================================================
    SCHEDULE
    ===================================================== */
@@ -1287,59 +1244,7 @@
     min-width: 0;
 }
 
-.schedule-toolbar {
-    display: flex;
-    align-items: center;
-    padding-left: 4px;
-}
-
 /* Week / Month / Day */
-.view-switch {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 188px;
-    height: 42px;
-    padding: 0 12px 0 8px;
-    margin-right: 38px;
-    background: #ddd2f0;
-    border: 1px solid #33244c;
-    border-radius: 21px;
-}
-
-.view-switch button {
-    height: 28px;
-    padding: 0 8px;
-    background: none;
-    border: 0;
-    border-radius: 14px;
-    color: var(--purple);
-    font-family: var(--body-font);
-    font-size: 15px;
-    cursor: pointer;
-}
-
-.view-switch button.active {
-    padding: 0 9px;
-    background: #d3bfff;
-}
-
-.week-arrow {
-    width: 32px;
-    height: 32px;
-    margin-right: 7px;
-    padding: 0;
-    background: none;
-    border: 0;
-    color: var(--ink);
-    cursor: pointer;
-}
-
-.week-arrow svg {
-    width: 32px;
-    height: 32px;
-}
-
 .calendar-card {
     margin-top: 28px;
     padding: 12px 18px 18px 0;
@@ -1522,7 +1427,7 @@
     margin-top: 14px;
     font-size: 10px;
     line-height: 17px;
-    color: #b08a3c;
+    color: #6f5726;
     max-width: 200px;
 }
 
@@ -1846,7 +1751,7 @@
 
 .friends-tab:focus-visible,
 .share-link:focus-visible {
-    outline: 2px solid var(--gold);
+    outline: 2px solid var(--purple);
     outline-offset: 2px;
 }
 
@@ -1899,7 +1804,7 @@
 }
 
 #friend-username::placeholder {
-    color: #b8afc6;
+    color: #68597d;
 }
 
 #friend-username:focus {
@@ -1968,7 +1873,7 @@
 }
 
 .friend-check:focus-visible {
-    outline: 2px solid var(--gold);
+    outline: 2px solid var(--purple);
     outline-offset: 2px;
 }
 
@@ -1996,7 +1901,7 @@
 }
 
 .share-card {
-    height: 221px;
+    min-height: 221px;
     margin-top: 27px;
     padding: 24px 22px;
     background: var(--gold);
@@ -2235,9 +2140,13 @@
     background: var(--card);
     border: 1px solid #e9e7ec;
     border-radius: 3px;
+    transition: background-color 150ms ease, border-color 150ms ease;
 }
 
-.plan-best {
+/* every card turns gold like the best match on hover, or when its button has keyboard focus */
+.plan-best,
+.plan-card:hover,
+.plan-card:focus-within {
     background: var(--gold);
     border-color: var(--gold);
 }
@@ -2265,8 +2174,10 @@
     color: var(--muted);
 }
 
-.plan-best .plan-length {
-    color: #b08a3c;
+.plan-best .plan-length,
+.plan-card:hover .plan-length,
+.plan-card:focus-within .plan-length {
+    color: #6f5726;
 }
 
 .plan-button {
@@ -2283,10 +2194,18 @@
     text-decoration: none;
 }
 
-.plan-best .plan-button {
+.plan-best .plan-button,
+.plan-card:hover .plan-button,
+.plan-card:focus-within .plan-button {
     background: var(--purple);
     color: white;
     box-shadow: 0 2px 0 #4a2087;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .plan-card {
+        transition: none;
+    }
 }
 
 .plan-button:hover {
@@ -2438,5 +2357,17 @@
 
     .friends-tab {
         margin-right: 16px;
+    }
+
+    /* the bars are fixed width; let the gaps shrink so the card fits a phone */
+    .growth-bars {
+        justify-content: space-between;
+        gap: 8px;
+        padding-right: 11px;
+    }
+
+    /* every hour label does not fit on a phone, show every other one */
+    .overlap-hours span:nth-child(even) {
+        visibility: hidden;
     }
 }
