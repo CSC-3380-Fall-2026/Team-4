@@ -327,7 +327,7 @@ def test_escaping(client: TestClient) -> None:
     assert len(scripts) == 1
     assert scripts[0].get("type") == "module"
     assert scripts[0].get("src", "").endswith(
-        "/static/js/planning.js?v=ts1"
+       "/static/build/planning.js?v=ts1"
     )
     assert not scripts[0].get_text(strip=True)
     assert (
