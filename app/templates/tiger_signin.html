@@ -7,10 +7,9 @@
 {% block auth_content %}
     {% include "components/account_form.html" %}
 {% endblock %}
-
 {% block scripts %}
     <script
         type="module"
-        src="{{ url_for('static', path='/js/account.js') }}?v=ts1"
+        src="{{ url_for('static', path='/build/account.js') }}?v=ts1"
     ></script>
 {% endblock %}
