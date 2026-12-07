@@ -19,36 +19,56 @@
         </p>
     </section>
 
-    <section class="stat-tile stat-gold">
-        <p class="stat-label">Completed Credits</p>
-        <p class="stat-number">{{ data.completed_hours }}</p>
-        <p class="stat-note" id="dashboard-profile">
-            {% if data.gpa is not none %}Current GPA {{ "%.2f" | format(data.gpa) }} · {% endif %}{{ data.completed_hours }} completed credit hours
-        </p>
+    <section class="stat-tile stat-gold" id="degree-progress">
+        {% if data.degree is defined and data.degree and data.degree.required %}
+            <p class="stat-label">Degree Progress</p>
+            <p class="stat-number">{{ data.degree.satisfying }} / {{ data.degree.required }}</p>
+            <p class="stat-note" id="dashboard-profile">
+                credits satisfying · {{ [100, (data.degree.satisfying * 100 / data.degree.required) | round | int] | min }}%{% if data.degree.in_progress %} · {{ data.degree.in_progress }} in progress{% endif %}
+            </p>
+        {% else %}
+            <p class="stat-label">Completed Credits</p>
+            <p class="stat-number">{{ data.completed_hours }}</p>
+            <p class="stat-note" id="dashboard-profile">
+                {% if data.gpa is not none %}Current GPA {{ "%.2f" | format(data.gpa) }} · {% endif %}{{ data.completed_hours }} completed credit hours
+            </p>
+        {% endif %}
     </section>
 
     <section class="stat-tile stat-plain" id="selected-schedule">
         <p class="stat-label">Selected Schedule</p>
-        {% if data.selected %}
-            <p class="stat-number">{{ data.selected.credit_hours }} cr</p>
-            <p class="stat-note">
-                {{ data.selected.name }} ({{ data.selected.semester }}) · Courses {{ data.selected.course_count }} · Credit hours {{ data.selected.credit_hours }}
-            </p>
+        <p class="stat-number">{{ data.selected.credit_hours if data.selected else 0 }}</p>
+        <p class="stat-note">
+            {% if data.selected %}
+                credits across {{ data.selected.course_count }} {{ 'class' if data.selected.course_count == 1 else 'classes' }} · {{ data.selected.name }} ({{ data.selected.semester }}) · Courses {{ data.selected.course_count }} · Credit hours {{ data.selected.credit_hours }}
+            {% else %}
+                No schedule selected
+            {% endif %}
+        </p>
+    </section>
+
+    {% set connection = data.connection if data.connection is defined else none %}
+    <section class="stat-tile stat-lilac" id="shared-free-time">
+        <p class="stat-label">Shared Free Time</p>
+        {% if connection and connection.sharing %}
+            <p class="stat-number">{{ "%g" | format((connection.free_minutes / 60) | round(1)) }} hrs</p>
+            <p class="stat-note">with {{ connection.sharing }} {{ 'friend' if connection.sharing == 1 else 'friends' }} this week</p>
         {% else %}
-            <p class="stat-number">0</p>
-            <p class="stat-note">No schedule selected</p>
+            <p class="stat-number">—</p>
+            <p class="stat-note">{{ 'Could not load friends right now' if (data.connection is defined and connection is none) else 'No friend has shared a schedule yet' }}</p>
         {% endif %}
     </section>
 </div>
 
 {# ---------- classes + upcoming schedule ---------- #}
 <div class="dash-middle">
-    <section class="page-card classes-card">
+    <section class="page-card classes-card" id="dashboard-classes">
         <div class="card-top">
             <h2>Your Classes</h2>
             <a class="card-link" href="/schedule">View schedule <span aria-hidden="true">↗</span></a>
         </div>
 
+        {% if data.classes is defined and data.classes %}
         <table class="classes-table">
             <thead>
                 <tr>
@@ -58,28 +78,18 @@
                 </tr>
             </thead>
             <tbody>
+                {% for row in data.classes %}
                 <tr>
-                    <td><span class="class-mark mark-lilac"></span><span class="class-code">CSC 3102</span><span class="class-name">Advanced Data Structures</span></td>
-                    <td class="class-time-col">Days &amp; times TBA</td>
-                    <td class="class-credits-col">3 cr</td>
+                    <td><span class="class-mark {{ loop.cycle('mark-lilac', 'mark-yellow', 'mark-pink') }}"></span><span class="class-code">{{ row.code }}</span><span class="class-name">{{ row.title }}</span></td>
+                    <td class="class-meets class-time-col">{{ row.meets }}</td>
+                    <td class="class-grade class-credits-col">{{ row.credits }}</td>
                 </tr>
-                <tr>
-                    <td><span class="class-mark mark-yellow"></span><span class="class-code">CSC 3380</span><span class="class-name">Object Oriented Design</span></td>
-                    <td class="class-time-col">Days &amp; times TBA</td>
-                    <td class="class-credits-col">3 cr</td>
-                </tr>
-                <tr>
-                    <td><span class="class-mark mark-lilac"></span><span class="class-code">CSC 3501</span><span class="class-name">Computer Organization &amp; Design</span></td>
-                    <td class="class-time-col">Days &amp; times TBA</td>
-                    <td class="class-credits-col">3 cr</td>
-                </tr>
-                <tr>
-                    <td><span class="class-mark mark-pink"></span><span class="class-code">CSC 4402</span><span class="class-name">Intro to Database Management</span></td>
-                    <td class="class-time-col">Days &amp; times TBA</td>
-                    <td class="class-credits-col">3 cr</td>
-                </tr>
+                {% endfor %}
             </tbody>
         </table>
+        {% else %}
+            {{ show_message("empty", "No classes yet", "Add courses on the Schedule page, or connect Workday from your profile.", "/schedule", "Open Schedule") }}
+        {% endif %}
     </section>
 
     <section class="page-card today-card" id="upcoming-events">
@@ -90,7 +100,7 @@
             <ol class="today-list" id="upcoming-events-list">
                 {% for event in data.events %}
                 <li>
-                    <time datetime="{{ event.starts_at.isoformat() }}">{{ event.starts_at.strftime('%I:%M %p').lstrip('0') }}</time>
+                    <time datetime="{{ event.starts_at.isoformat() }}">{{ event.starts_at.strftime('%I:%M %p').lstrip('0') }}<span class="today-day">{{ event.starts_at.strftime('%b %d') | upper }}</span></time>
                     <div class="today-item {{ loop.cycle('mark-lilac', 'mark-lilac', 'mark-yellow') }}">
                         <strong>{{ event.title }}</strong>
                         {% if event.location %}<span>{{ event.location }}</span>{% endif %}
@@ -108,12 +118,43 @@
     </section>
 </div>
 
-{# ---------- free time checker ---------- #}
+{# ---------- gpa growth + free time checker ---------- #}
 <div class="dash-bottom">
-    <section class="page-card break-card w-full">
+    <section class="page-card growth-card w-full" id="gpa-history">
+        <h2>GPA Growth</h2>
+        <p class="growth-sub">Your cumulative GPA after each term, from the grades saved with your courses</p>
+
+        {% if data.history is defined and data.history %}
+        <div class="growth-bars">
+            {% for point in data.history %}
+            <div class="growth-bar{% if point.projected %} growth-now{% endif %}">
+                <span>{{ "%.2f" | format(point.gpa) }}</span>
+                <i style="height: {{ point.height }}px;"></i>
+                <small>{{ point.label }}{% if point.projected %} · PLAN{% endif %}</small>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+            <p class="growth-empty">Add your courses with terms and grades on your profile, or sync Workday, to see this chart.</p>
+        {% endif %}
+    </section>
+
+    {% set window = connection.window if connection else none %}
+    <section class="page-card break-card w-full" id="connection-window" aria-labelledby="connection-title">
         <div>
-            <h2>Free Time Checker</h2>
-            <p class="break-text">Compare your schedule with friends to find open blocks when everyone is free.</p>
+            {% if window %}
+                <h2 id="connection-title">Free Time · {{ window.day }}</h2>
+                <p class="break-text">{{ window.people_text }} are free {{ window.day }} from {{ window.time_text }}.</p>
+            {% elif data.connection is defined and connection is none %}
+                <h2 id="connection-title">Friends Unavailable</h2>
+                <p class="break-text">Your friends' schedules could not be loaded right now. Try again in a moment.</p>
+            {% elif connection and connection.sharing %}
+                <h2 id="connection-title">No Overlap Yet</h2>
+                <p class="break-text">You and the friends who shared a schedule have no free 30 minutes together on weekdays, 8 AM–5 PM.</p>
+            {% else %}
+                <h2 id="connection-title">Free Time</h2>
+                <p class="break-text">When a friend shares a schedule with you, the best time to meet shows up here.</p>
+            {% endif %}
         </div>
         <a class="page-button" href="/friends">Find a time <span aria-hidden="true">↗</span></a>
     </section>

@@ -186,11 +186,6 @@ h3 {
     font-weight: 600;
 }
 
-.avatar svg {
-    width: 16px;
-    height: 16px;
-}
-
 #profile-name {
     color: white;
     font-size: 13px;
@@ -311,14 +306,6 @@ h3 {
     line-height: 42px;
     color: var(--gold);
     white-space: nowrap;
-}
-
-.page-banner p {
-    font-size: 9px;
-    font-weight: 500;
-    letter-spacing: 1.6px;
-    color: white;
-    margin-top: 3px;
 }
 
 .banner-stripes {
@@ -952,10 +939,6 @@ h3 {
 
     .nav-link {
         margin-bottom: 4px;
-    }
-
-    .reminder-card {
-        display: none;
     }
 
     #workspace {
