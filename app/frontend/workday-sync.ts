@@ -1,3 +1,8 @@
+interface Window {
+    tiger_workday: {
+        sync: (path: string, progress: HTMLElement) => Promise<string>;
+    };
+}
 (() => {
     "use strict";
 
@@ -6,8 +11,29 @@
  function plural(count: number, one: string, many: string): string {
     return `${count} ${count === 1 ? one : many}`;
 }
+    interface ImportedSchedule {
+        schedule: string;
+        classes_added: number;
+        created: boolean;
+    }
+
+    interface SyncResult {
+        gpa: number | null;
+        completed_credit_hours: number;
+        courses_added: number;
+        schedule: string;
+        classes_added: number;
+        schedule_created: boolean;
+        schedules?: ImportedSchedule[];
+        progress?: {
+            overall: {
+                required: number;
+                satisfying: number;
+            } | null;
+        } | null;
+    }
     // Say in one sentence what a sync saved.
-    function summary(data) {
+    function summary(data: SyncResult): string {
         const parts = [
             data.gpa === null ? "no GPA yet" : `GPA ${data.gpa.toFixed(2)}`,
             `${data.completed_credit_hours} credit hours`,
@@ -28,12 +54,12 @@
     }
 
     // Run a sync ("sync" or "reset"); resolves to a summary, rejects with a readable message.
-    async function sync_workday(path, progress) {
+        async function sync_workday(path: string, progress: HTMLElement): Promise<string> {
         progress.textContent = "A Chromium window opened — sign in to Workday there. "
             + "This page updates when the sync finishes.";
         progress.focus();
 
-        let response;
+        let response: Response;
         try {
             response = await fetch(`/api/workday/${path}`, {
                 method: "POST",
@@ -43,17 +69,20 @@
             throw new Error("The app could not be reached. Check that it is still running, then try again.");
         }
 
-        let data = null;
+        let data: unknown = null;
         try {
             data = await response.json();
         } catch {
             data = null;
         }
         if (!response.ok) {
-            const detail = typeof data?.detail === "string" ? data.detail : "";
+         const detail = typeof data === "object" && data !== null && "detail" in data && typeof data.detail === "string"? data.detail : "";
             throw new Error(detail || "Workday sync failed. Please try again.");
         }
-        return summary(data);
+             if ( typeof data !== "object" || data === null || !("gpa" in data) || (data.gpa !== null && typeof data.gpa !== "number") ) {
+                 throw new Error("Invalid GPA in the syn result.");
+        }
+        return summary(data as SyncResult);
     }
 
     window.tiger_workday = { sync: sync_workday };
@@ -63,11 +92,14 @@
     if (!card) {
         return;
     }
-
-    const progress = card.querySelector("#workday-progress");
+        const progressElement = card.querySelector<HTMLElement>("#workday-progress");
+    if (!progressElement) {
+        return;
+    }
+    const progress: HTMLElement = progressElement;
     const buttons = [...card.querySelectorAll("button")];
 
-    card.querySelectorAll("time[datetime]").forEach((time) => {
+        card.querySelectorAll<HTMLTimeElement>("time[datetime]").forEach((time) => {
         time.textContent = new Date(time.dateTime).toLocaleString();
     });
 
@@ -83,7 +115,7 @@
         // Storage can be blocked; the reloaded page still shows the new data.
     }
 
-    async function run(path) {
+    async function run(path: "sync" | "reset"): Promise<void> {
         buttons.forEach((button) => {
             button.disabled = true;
         });
@@ -97,15 +129,17 @@
             // Reload so the course list in the form shows what was saved.
             window.location.reload();
         } catch (error) {
-            progress.textContent = error.message;
+            progress.textContent = error instanceof Error
+                ? error.message
+                : "Workday sync invalid. Please try again.";
             buttons.forEach((button) => {
                 button.disabled = false;
             });
         }
     }
-
-    card.querySelector("#workday-sync").addEventListener("click", () => run("sync"));
-
+    
+    card.querySelector("#workday-sync")?.addEventListener("click", () => run("sync"));
+    
     card.querySelector("#workday-reset")?.addEventListener("click", () => {
         const sure = window.confirm(
             "Replace all your saved courses with the ones in Workday? "
