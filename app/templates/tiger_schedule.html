@@ -2,41 +2,20 @@
 {% set page_title = "Schedule" %}
 {% block content %}
 
+{# #schedule-calendar has to wrap the calendar AND the side cards because
+   schedule-calendar.js looks inside it for the grid and for #schedule-categories #}
 <div id="schedule-calendar" class="schedule-layout">
     <div class="schedule-main">
-        <div class="schedule-toolbar">
-            {# Only the week view is implemented currently. #}
-            <div class="view-switch" role="group" aria-label="Calendar view">
-                <button type="button" class="active" aria-pressed="true">Week</button>
-                <button type="button" aria-pressed="false" title="Month view is not built yet">Month</button>
-                <button type="button" aria-pressed="false" title="Day view is not built yet">Day</button>
-            </div>
-
-            <button type="button" class="week-arrow" aria-label="Previous week" title="Not built yet">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M15 5l-7 7 7 7"/>
-                </svg>
-            </button>
-
-            <button type="button" class="week-arrow" aria-label="Next week" title="Not built yet">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M9 5l7 7-7 7"/>
-                </svg>
-            </button>
-        </div>
-
         {% include "components/schedule_calendar.html" %}
     </div>
 
     <aside class="schedule-side">
-        <section class="window-card">
-            <p class="window-kicker">A WINDOW FOR CONNECTION</p>
-            <h2>Find time with friends</h2>
-            <p class="window-time">Compare schedules</p>
-            <p class="window-text">Open Friends to compare shared availability.</p>
-            <a class="window-button" href="/friends">Make a plan</a>
-        </section>
+        {# worked out from the schedules friends shared with you (see tiger_free_time.connection_summary) #}
+        {% with card_style = "window" %}
+            {% include "components/connection_card.html" %}
+        {% endwith %}
 
+        {# the list is filled in by schedule-calendar.js with one line for each of your schedules #}
         <section class="legend-card">
             <ul id="schedule-categories" aria-label="Schedule categories"></ul>
         </section>
@@ -49,16 +28,14 @@
                     <path d="M18.5 3.5v6M15.5 6.5h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/>
                 </svg>
             </a>
-
             <button id="add-event-button" type="button" aria-label="Add event">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true">
-                    <path d="M12 5.5v13M5.5 12h13"/>
-                </svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg>
             </button>
         </div>
     </aside>
 </div>
 
+{# ---------- everything under here is not in the figma, but the page needs it to add and edit events ---------- #}
 <section id="schedule-event-management" class="page-card events-card">
     <p id="schedule-page-error" class="hidden text-sm text-red-700" role="alert"></p>
 
@@ -72,19 +49,12 @@
             <div id="schedule-select" class="events-controls">
                 <div class="picker-wrap">
                     <select id="schedule-picker" aria-label="Selected schedule"></select>
-
                     <svg class="schedule-picker-chevron pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-neutrals-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="m6 9 6 6 6-6"/>
                     </svg>
                 </div>
-
-                <button id="schedule-edit" type="button" class="secondary-button" aria-label="Edit selected schedule">
-                    Edit Schedule
-                </button>
-
-                <button id="schedule-add" type="button" class="page-button" aria-label="Add schedule">
-                    {{ plus }}
-                </button>
+                <button id="schedule-edit" type="button" class="secondary-button" aria-label="Edit selected schedule">Edit Schedule</button>
+                <button id="schedule-add" type="button" class="page-button" aria-label="Add schedule">{{ plus }}</button>
             </div>
 
             <label id="schedule-switch" class="switch-row switch-inline">
@@ -107,11 +77,13 @@
                     <th>Favorite</th>
                 </tr>
             </thead>
-            <tbody id="schedule-event-rows"></tbody>
+            <tbody id="schedule-event-rows">
+            </tbody>
         </table>
     </div>
 </section>
 
+{# the pop up messages from schedule-ui.js show up in here #}
 <div id="schedule-notice" popover="manual"></div>
 
 {% include "components/add_event_form.html" %}
@@ -125,10 +97,7 @@
     <div id="schedule-metrics" class="compare-grid">
         {% for side in ["A", "B"] %}
         <div id="schedule-{{ side }}" class="compare-side">
-            <label class="visually-hidden" for="schedule-selector-{{ side }}">
-                Schedule {{ side }}
-            </label>
-
+            <label class="visually-hidden" for="schedule-selector-{{ side }}">Schedule {{ side }}</label>
             <select id="schedule-selector-{{ side }}" class="soft-select"></select>
 
             <div id="schedule-{{ side }}-metrics" class="compare-numbers">
@@ -136,7 +105,6 @@
                     <p>Total hours</p>
                     <p data-comparison-metric="total-hours" class="compare-number">0</p>
                 </div>
-
                 <div id="days-busy-{{ side }}">
                     <p>Days Busy</p>
                     <p data-comparison-metric="days-busy" class="compare-number compare-days">—</p>
@@ -146,7 +114,6 @@
         {% endfor %}
     </div>
 </section>
-
 {% endblock %}
 {% block scripts %}
     <script

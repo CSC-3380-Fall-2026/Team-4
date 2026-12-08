@@ -1,27 +1,39 @@
-import type { FreeDay, Schedule } from "./types.js";
+import type { FreeDay, Schedule, ScheduleUser } from "./types.js";
 
-export interface FriendUser {
-    id?: string | number;
+/** A friend or pending request from /api/friends/list. */
+export interface Friend {
+    id: string;
+    user_id: string;
     username: string;
-    major?: string;
-    status?: string;
-    schedules: Schedule[];
 }
 
-export interface FriendRequest {
+export interface FriendLists {
+    friends: Friend[];
+    incoming_requests: Friend[];
+    outgoing_requests: Friend[];
+}
+
+/** One schedule shared with one friend, from /api/friends/shares. */
+export interface ScheduleShare {
     id: string;
+    schedule_id: string;
+    friend_id: string;
     username: string;
-    major?: string;
 }
 
 export interface FriendState {
-    requests: FriendRequest[];
-    friends: { username: string }[];
-    viewers: Record<string, string[]>;
-    publicSchedules: Set<string>;
+    incoming: Friend[];
+    outgoing: Friend[];
+    friends: Friend[];
+    shares: ScheduleShare[];
     selectedScheduleId: string;
-    selectedFriend: string;
+    // which of the checked friend's shared schedules to compare with
+    selectedFriendScheduleId: string;
+    // null until the first load picks a friend; "" means the student unchecked everyone
+    selectedFriend: string | null;
+    // which day the overlap chart shows, 0 = Monday
     selectedDay: number;
+    // turns true when the day arrows are pressed, after that the day stays put
     dayPicked: boolean;
     freeDays: FreeDay[];
 }
@@ -51,7 +63,7 @@ export function makeElement<K extends keyof HTMLElementTagNameMap>(
 export interface CalendarOptions {
     state: FriendState;
     schedules: Schedule[];
-    usersByUsername: Map<string, FriendUser>;
-    displayName: (username: string) => string;
+    usersById: Map<string | number, ScheduleUser>;
+    displayName: (userId: string | null) => string;
     makeElement: typeof makeElement;
 }

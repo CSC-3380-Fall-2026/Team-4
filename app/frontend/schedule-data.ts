@@ -12,7 +12,7 @@ export const scheduleColors = {
         dot: "bg-blue-500",
         event: "border-blue-400 bg-blue-100 text-blue-600",
         favorite: "text-blue-500",
-        title: "text-blue-600",
+        title: "text-blue-900",
         accent: "accent-blue-600",
     },
     green: {
@@ -21,7 +21,7 @@ export const scheduleColors = {
         dot: "bg-green-500",
         event: "border-green-400 bg-green-100 text-green-600",
         favorite: "text-green-500",
-        title: "text-green-600",
+        title: "text-green-900",
         accent: "accent-green-600",
     },
     orange: {
@@ -30,7 +30,7 @@ export const scheduleColors = {
         dot: "bg-orange-500",
         event: "border-orange-400 bg-orange-100 text-orange-600",
         favorite: "text-orange-500",
-        title: "text-orange-600",
+        title: "text-orange-900",
         accent: "accent-orange-600",
     },
     purple: {
@@ -39,7 +39,7 @@ export const scheduleColors = {
         dot: "bg-purple-500",
         event: "border-purple-400 bg-purple-100 text-purple-600",
         favorite: "text-purple-500",
-        title: "text-purple-600",
+        title: "text-purple-900",
         accent: "accent-purple-600",
     },
     red: {
@@ -48,7 +48,7 @@ export const scheduleColors = {
         dot: "bg-red-500",
         event: "border-red-400 bg-red-100 text-red-600",
         favorite: "text-red-500",
-        title: "text-red-600",
+        title: "text-red-900",
         accent: "accent-red-600",
     },
     yellow: {
@@ -57,7 +57,7 @@ export const scheduleColors = {
         dot: "bg-yellow-500",
         event: "border-yellow-400 bg-yellow-100 text-yellow-700",
         favorite: "text-yellow-600",
-        title: "text-yellow-700",
+        title: "text-yellow-900",
         accent: "accent-yellow-600",
     },
     pink: {
@@ -66,7 +66,7 @@ export const scheduleColors = {
         dot: "bg-pink-500",
         event: "border-pink-400 bg-pink-100 text-pink-600",
         favorite: "text-pink-500",
-        title: "text-pink-600",
+        title: "text-pink-900",
         accent: "accent-pink-600",
     },
     teal: {
@@ -75,7 +75,7 @@ export const scheduleColors = {
         dot: "bg-teal-500",
         event: "border-teal-400 bg-teal-100 text-teal-600",
         favorite: "text-teal-500",
-        title: "text-teal-600",
+        title: "text-teal-900",
         accent: "accent-teal-600",
     },
 };
@@ -115,7 +115,9 @@ function responseError(data: unknown, status: number): ApiError {
     } else if (Array.isArray(detail)) {
         message = detail
             .filter(isRecord)
-            .map((issue) => typeof issue.msg === "string" ? issue.msg : "")
+            .map((issue) => typeof issue.msg === "string"
+                ? issue.msg.replace(/^Value error, /, "")
+                : "")
             .filter(Boolean)
             .join(" ");
     } else if (

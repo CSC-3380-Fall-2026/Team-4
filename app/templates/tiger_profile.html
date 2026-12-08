@@ -5,6 +5,7 @@
 
 {% if saved %}{{ show_message("success", "Profile saved", "Your username, GPA, credit hours, and courses were saved.") }}{% endif %}
 {% if error %}{{ show_message("error", "Profile problem", error) }}{% endif %}
+{% if draft %}{{ show_message("success", "Transcript parsed", "Review the GPA, credit hours, and courses below, then click Save changes to keep them. Nothing is saved yet.") }}{% endif %}
 
 {% if not profile %}
     {{ show_message("empty", "Log in to see your profile", "Your own account information will appear after you log in.", "/login", "Log in") }}
@@ -14,146 +15,84 @@
     {{ show_message("error", "Academic information unavailable", "Your account is signed in, but saved academic information could not be loaded. Saving now could overwrite it, so please try again later.", "/profile", "Try again") }}
 {% endif %}
 
-{# The top 2 cards and the right side are the figma. The profiles table has no columns for
-   those fields yet (TODO), so they don't have a name="" and don't get sent.
-   The fields that really save (username, gpa, hours, courses) are in the 3rd card. #}
-{% set name_parts = (profile.username or '').split(' ') %}
+<form method="post" action="/profile/transcript" id="transcript-form" enctype="multipart/form-data" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+</form>
 <form method="post" action="/profile" id="profile-form" class="profile-layout" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
     <div class="profile-left">
-        <section class="page-card">
-            <h2>The basics</h2>
-
-            <div class="field-grid">
-                <div class="form-field">
-                    <label for="first-name">First name</label>
-                    <input id="first-name" type="text" value="{{ name_parts[0] }}" placeholder="Alex" autocomplete="given-name">
-                </div>
-                <div class="form-field">
-                    <label for="last-name">Last name</label>
-                    <input id="last-name" type="text" value="{{ name_parts[1:] | join(' ') }}" placeholder="Morgan" autocomplete="family-name">
-                </div>
-
-                <div class="form-field">
-                    <label for="email">University email</label>
-                    <input id="email" type="email" value="{{ profile.email }}" readonly>
-                </div>
-                <div class="form-field">
-                    <label for="timezone">Timezone</label>
-                    <select id="timezone">
-                        <option>Eastern Time (US &amp; Canada)</option>
-                        <option>Central Time (US &amp; Canada)</option>
-                        <option>Mountain Time (US &amp; Canada)</option>
-                        <option>Pacific Time (US &amp; Canada)</option>
-                    </select>
-                </div>
-            </div>
-        </section>
-
-        <section class="page-card academic-card">
-            <h2>Your academic home</h2>
-
-            <div class="field-grid">
-                <div class="form-field">
-                    <label for="university">University</label>
-                    <input id="university" type="text" placeholder="Northwood University">
-                </div>
-                <div class="form-field">
-                    <label for="degree">Degree program</label>
-                    <select id="degree">
-                        <option>B.S. Computer Science</option>
-                        <option>B.S. Computer Engineering</option>
-                        <option>B.S. Mathematics</option>
-                    </select>
-                </div>
-
-                <div class="form-field">
-                    <label for="graduation">Expected graduation</label>
-                    <select id="graduation">
-                        <option>May 2027</option>
-                        <option>December 2027</option>
-                        <option>May 2028</option>
-                    </select>
-                </div>
-                <div class="form-field">
-                    <label for="scale">Grading scale</label>
-                    <select id="scale">
-                        <option>4.0 scale</option>
-                        <option>4.3 scale</option>
-                    </select>
-                </div>
-            </div>
-        </section>
-
-        {# ---------- not in the figma: the fields the backend really saves ---------- #}
         {% if not profile.data_error %}
         <section class="page-card record-card">
             <h2>Your TigerDrive record</h2>
 
             <div class="field-grid">
                 <div class="form-field field-wide">
+                    <label for="email">University email</label>
+                    <input id="email" type="email" value="{{ profile.email }}" readonly>
+                </div>
+
+                <div class="form-field field-wide">
                     <label for="username">Username</label>
-                    <input id="username" name="username" value="{{ profile.username or '' }}" maxlength="40"
+                    <input id="username" name="username" value="{{ form.username if form else (profile.username or '') }}" maxlength="40"
                            placeholder="Friends find you by this name">
                 </div>
 
                 <div class="form-field">
                     <label for="gpa">Current cumulative GPA</label>
                     <input id="gpa" name="gpa"
-                           value="{% if profile.gpa is not none %}{{ '%.2f' | format(profile.gpa) }}{% endif %}"
+                           value="{% if form %}{{ form.gpa }}{% elif profile.gpa is not none %}{{ '%.2f' | format(profile.gpa) }}{% endif %}"
                            type="text" inputmode="decimal" maxlength="5" placeholder="For example, 3.25">
                 </div>
                 <div class="form-field">
                     <label for="hours">Completed GPA credit hours</label>
-                    <input id="hours" name="hours" value="{{ profile.completed_credit_hours }}" type="text"
+                    <input id="hours" name="hours" value="{{ form.hours if form else profile.completed_credit_hours }}" type="text"
                            inputmode="numeric" maxlength="3" placeholder="For example, 60">
                 </div>
 
                 <div class="form-field field-wide">
                     <label for="courses">Completed courses</label>
-                    <textarea id="courses" name="courses" rows="5" maxlength="5000" aria-describedby="courses-help">{% for course in profile.courses %}{{ course.course_code }}, {{ course.credits }}, {{ course.course_name }}
-{% endfor %}</textarea>
+                    <textarea id="courses" name="courses" rows="5" maxlength="5000" aria-describedby="courses-help">{% if form %}{{ form.courses }}{% else %}{% for course in profile.courses %}{{ course.course_code }}, {{ course.credits }}, {{ course.course_name }}
+{% endfor %}{% endif %}</textarea>
                     <p id="courses-help" class="field-help">One course per line: code, credits, name. For example, CSC 1350, 4, Computer Science I.</p>
                 </div>
             </div>
         </section>
+
+        {% if term_gpas %}
+        <section class="page-card term-gpa-card" aria-labelledby="term-gpa-title">
+            <h2 id="term-gpa-title">GPA by term</h2>
+            <table class="term-gpa-table">
+                <thead><tr><th scope="col">Term</th><th scope="col">GPA</th></tr></thead>
+                <tbody>
+                {% for term, gpa in term_gpas.items() %}
+                    <tr><td>{{ term }}</td><td>{{ '%.2f' | format(gpa) }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <p class="field-help">From the grades saved with your courses, on the LSU grade scale.</p>
+        </section>
+        {% endif %}
         {% endif %}
     </div>
 
     <div class="profile-right">
-        {# TODO: these 3 switches are not saved yet, sharing is set on the Friends page for now #}
-        <section class="page-card privacy-card">
-            <h2>Your privacy comes first.</h2>
-
-            <label class="switch-row">
-                <span>
-                    <strong>Share availability</strong>
-                    <small>Friends can find free time with you.</small>
-                </span>
-                <input type="checkbox" checked>
-                <i aria-hidden="true"></i>
-            </label>
-            <label class="switch-row">
-                <span>
-                    <strong>Share event details</strong>
-                    <small>Show event titles and locations.</small>
-                </span>
-                <input type="checkbox">
-                <i aria-hidden="true"></i>
-            </label>
-            <label class="switch-row">
-                <span>
-                    <strong>Show academic progress</strong>
-                    <small>Make grades and GPA visible.</small>
-                </span>
-                <input type="checkbox">
-                <i aria-hidden="true"></i>
-            </label>
+        {% if workday and workday.available and not profile.data_error %}
+        <section class="page-card workday-card" id="workday-card" aria-labelledby="workday-card-title">
+            <h2 id="workday-card-title">LSU Workday</h2>
+            <p class="field-help">Import your GPA, completed courses and the classes for every term you're registered in.</p>
+            <p id="workday-last">
+                {% if workday.last_sync %}Last synced <time datetime="{{ workday.last_sync }}">{{ workday.last_sync[:16] | replace('T', ' ') }} UTC</time>{% else %}Not connected yet.{% endif %}
+            </p>
+            <div class="workday-card-actions">
+                <button type="button" class="page-button" id="workday-sync">{{ 'Sync again' if workday.connected else 'Connect to Workday' }}</button>
+                {% if workday.connected %}<button type="button" class="secondary-button" id="workday-reset">Reset from Workday</button>{% endif %}
+            </div>
+            <p id="workday-progress" class="field-help" role="status" aria-live="polite" tabindex="-1"></p>
         </section>
+        {% endif %}
 
-        {# TODO: transcript upload has no backend yet, so the file is not sent anywhere.
-           the Submit button saves the form the same way Save changes does #}
+        {# the upload belongs to #transcript-form above; it fills the record card for review #}
         <section class="page-card transcript-card">
             <h2>Upload your Transcript</h2>
 
@@ -164,11 +103,11 @@
                     <path d="M3 14v6h18v-6"/>
                 </svg>
                 <span>Upload</span>
-                <input class="visually-hidden" type="file" accept=".pdf">
+                <input class="visually-hidden" type="file" name="transcript" accept="application/pdf" form="transcript-form">
             </label>
 
             {% if not profile.data_error %}
-                <button class="page-button" type="submit">Submit</button>
+                <button class="page-button" type="submit" form="transcript-form">Submit</button>
             {% endif %}
         </section>
 

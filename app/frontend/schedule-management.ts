@@ -132,6 +132,12 @@ export const initializeScheduleManagement = (
 
         const formData = new FormData(scheduleForm);
         const name = String(formData.get("name"));
+        // A second click while this request runs would create the schedule twice.
+        const createButton = requiredElement<HTMLButtonElement>(
+            'button[type="submit"]',
+            scheduleForm,
+        );
+        createButton.disabled = true;
 
         try {
             const schedule = await apiRequest<Schedule>("/api/schedules", {
@@ -149,6 +155,8 @@ export const initializeScheduleManagement = (
             renderSchedule();
         } catch (error) {
             showError(errorElement, errorMessage(error));
+        } finally {
+            createButton.disabled = false;
         }
     });
 

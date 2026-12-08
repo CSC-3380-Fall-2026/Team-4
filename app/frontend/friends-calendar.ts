@@ -9,7 +9,7 @@ import type {
 export const createRenderer = ({
     state,
     schedules,
-    usersByUsername,
+    usersById,
     displayName,
     makeElement,
 }: CalendarOptions): { renderCalendar: RenderPage } => {
@@ -80,7 +80,25 @@ export const createRenderer = ({
         }
 
         const windowLength = windowEnd - windowStart;
-        const friendUser = usersByUsername.get(state.selectedFriend);
+        const friendUser = state.selectedFriend
+            ? usersById.get(state.selectedFriend)
+            : undefined;
+
+        // only the schedule picked under Sharing settings, not every alternative
+        const mine = schedules.filter(
+            (schedule) => schedule.id === state.selectedScheduleId,
+        );
+        const you = mine.length > 0 ? `You (${mine[0].name})` : "You";
+
+        const theirs = friendUser
+            ? friendUser.schedules.filter(
+                (schedule) => schedule.id === state.selectedFriendScheduleId,
+            )
+            : [];
+
+        const them = theirs.length > 0
+            ? `${displayName(state.selectedFriend)} (${theirs[0].name})`
+            : displayName(state.selectedFriend);
 
         const freeDay = state.freeDays.find(
             (item) => item.day === dayName,
@@ -97,9 +115,7 @@ export const createRenderer = ({
             },
         );
 
-        namesLabel.textContent = friendUser
-            ? `You + ${displayName(state.selectedFriend)}`
-            : "You";
+        namesLabel.textContent = friendUser ? `${you} + ${them}` : you;
 
         const placeBar = (
             bar: HTMLElement,
@@ -217,14 +233,14 @@ export const createRenderer = ({
 
         rows.append(makeRow(
             "You",
-            eventsOn(schedules, dayName),
+            eventsOn(mine, dayName),
             true,
         ));
 
         if (friendUser) {
             rows.append(makeRow(
                 displayName(state.selectedFriend),
-                eventsOn(friendUser.schedules, dayName),
+                eventsOn(theirs, dayName),
                 false,
             ));
         }

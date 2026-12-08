@@ -139,7 +139,8 @@ def test_navigation(client: TestClient) -> None:
         response: httpx.Response = client.get(original, follow_redirects=False)
         assert response.status_code == 303
         assert response.headers["location"] == destination
-    assert not soup.select("script[src]")
+    scripts = [tag["src"].split("/static/")[-1] for tag in soup.select("script[src]")]
+    assert scripts == ["js/workday-sync.js?v=3", "js/account.js?v=ts1"]
 
 
 def test_acceptance(client: TestClient) -> None:
@@ -371,7 +372,6 @@ def test_apis(bare: TestClient) -> None:
         "/calculateGPA",
         json=[{"credit": 3, "grade": 4}, {"credit": 1, "grade": 2}],
     ).json() == pytest.approx(3.5)
-    assert bare.post("/getClasses").status_code == 501
 
 
 def test_required(bare: TestClient) -> None:
@@ -438,7 +438,7 @@ def test_accountflow(
         monkeypatch: Fixture replacing only external account operations.
     """
     monkeypatch.setattr(
-        tiger_auth, "login", Mock(return_value=("test-token", True))
+        tiger_auth, "login", Mock(return_value=("test-token", True, "test-refresh"))
     )
     monkeypatch.setattr(tiger_auth, "logout", Mock(return_value=True))
     submit_plan(client, sample_plan())

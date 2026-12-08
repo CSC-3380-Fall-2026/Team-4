@@ -2,64 +2,65 @@ import { requiredElement } from "./dom.js";
 import {
     apiRequest,
     errorMessage,
-    scheduleState,
+    formatTime,
     getUserById,
     loadScheduleData,
+    scheduleState,
+    toMinutes,
 } from "./schedule-data.js";
 import { createRenderer } from "./friends-calendar.js";
 import { makeElement } from "./friends-types.js";
 import type {
-    FriendState,
-    FriendUser,
     FreeCard,
+    FriendLists,
+    FriendState,
+    ScheduleShare,
 } from "./friends-types.js";
 import type {
+    Schedule,
     ScheduleUser,
     SharedFreeTime,
 } from "./types.js";
 
+// Friend requests, friends, and schedule sharing are all stored on the server.
 const searchMessage = requiredElement("#friend-search-message");
 
-loadScheduleData().then(initializeFriends).catch((error) => {
-    searchMessage.textContent = errorMessage(error);
-    searchMessage.className = "text-sm text-red-600";
-});
+const showMessage = (
+    element: HTMLElement,
+    text: string,
+    isError = false,
+): void => {
+    element.textContent = text;
+    element.className = `text-sm ${isError ? "text-red-600" : "text-purple-700"}`;
+};
 
-function initializeFriends(): void {
-    const users: FriendUser[] = scheduleState.users.filter(
-        (user): user is ScheduleUser & { username: string } =>
-            typeof user.username === "string",
-    );
+const fetchLists = (): Promise<[FriendLists, ScheduleShare[]]> => Promise.all([
+    apiRequest<FriendLists>("/api/friends/list"),
+    apiRequest<ScheduleShare[]>("/api/friends/shares"),
+]);
 
-    const currentUser = getUserById(scheduleState.currentUserId);
+Promise.all([loadScheduleData(), fetchLists()])
+    .then(([, [lists, shares]]) => initializeFriends(lists, shares))
+    .catch((error: unknown) => {
+        showMessage(searchMessage, errorMessage(error), true);
+    });
 
-    if (!currentUser) {
-        throw new Error(
-            "The current user was not included in the schedule response.",
-        );
-    }
-
-    const schedules = currentUser.schedules;
-
-    const friendUsers = users.filter(
-        (user) => user.id !== currentUser.id,
-    );
-
-    const usersByUsername = new Map(
-        users.map((user) => [user.username, user]),
-    );
-
+function initializeFriends(
+    initialLists: FriendLists,
+    initialShares: ScheduleShare[],
+): void {
+    // Shared with the calendar renderer, so they are refilled in place on refresh.
+    const schedules: Schedule[] = [];
+    const usersById = new Map<string | number, ScheduleUser>();
     const state: FriendState = {
-        requests: [],
-        friends: friendUsers.map((user) => ({
-            username: user.username,
-        })),
-        viewers: Object.fromEntries(
-            schedules.map((schedule) => [schedule.id, []]),
-        ),
-        publicSchedules: new Set<string>(),
-        selectedScheduleId: schedules[0]?.id ?? "",
-        selectedFriend: friendUsers[0]?.username ?? "",
+        incoming: [],
+        outgoing: [],
+        friends: [],
+        shares: [],
+        selectedScheduleId: "",
+        selectedFriendScheduleId: "",
+        selectedFriend: null,
+        // starts on today
         selectedDay: (new Date().getDay() + 6) % 7,
         dayPicked: false,
         freeDays: [],
@@ -70,53 +71,35 @@ function initializeFriends(): void {
     const requestCount = requiredElement("#pending-request-count");
     const noRequests = requiredElement("#no-pending-requests");
     const noFriends = requiredElement("#no-friends");
-
-    const friendForm = requiredElement<HTMLFormElement>(
-        "#find-friend-form",
-    );
-    const usernameInput = requiredElement<HTMLInputElement>(
-        "#friend-username",
-    );
+    const friendForm = requiredElement<HTMLFormElement>("#find-friend-form");
+    const usernameInput = requiredElement<HTMLInputElement>("#friend-username");
     const sharedSchedulePicker = requiredElement<HTMLSelectElement>(
         "#shared-schedule-picker",
     );
-    const publicSharingToggle = requiredElement<HTMLInputElement>(
-        "#public-sharing-toggle",
+    const friendSchedulePicker = requiredElement<HTMLSelectElement>(
+        "#friend-schedule-picker",
     );
-
     const scheduleViewers = requiredElement("#schedule-viewers");
-
     const addScheduleViewer = requiredElement<HTMLSelectElement>(
         "#add-schedule-viewer",
     );
     const addScheduleViewerButton = requiredElement<HTMLButtonElement>(
         "#add-schedule-viewer-button",
     );
-
     const noScheduleViewers = requiredElement("#no-schedule-viewers");
     const sharingStatus = requiredElement("#sharing-status");
     const friendCount = requiredElement("#friend-count");
     const freeTotal = requiredElement("#free-total");
-
-    const freeTimeStart = requiredElement<HTMLInputElement>(
-        "#free-time-start",
+    const inviteButton = requiredElement<HTMLButtonElement>(
+        '[form="find-friend-form"]',
     );
-    const freeTimeEnd = requiredElement<HTMLInputElement>(
-        "#free-time-end",
-    );
+    const freeTimeStart = requiredElement<HTMLInputElement>("#free-time-start");
+    const freeTimeEnd = requiredElement<HTMLInputElement>("#free-time-end");
     const minimumFreeDuration = requiredElement<HTMLSelectElement>(
         "#minimum-free-duration",
     );
-
     const freePeriods = requiredElement("#free-periods");
     let freeTimeRequestSequence = 0;
-
-    const formatTime = (time: string): string => {
-        const [hours, minutes] = time.split(":").map(Number);
-        const period = hours < 12 ? "AM" : "PM";
-
-        return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${period}`;
-    };
 
     const dayNames = [
         "Monday",
@@ -128,11 +111,7 @@ function initializeFriends(): void {
         "Sunday",
     ];
 
-    const toMinutes = (time: string): number => {
-        const [hours, minutes] = time.split(":").map(Number);
-        return hours * 60 + minutes;
-    };
-
+    // "14:00", "15:30" -> "2:00–3:30 PM"
     const formatRange = (start: string, end: string): string => {
         const startText = formatTime(start)
             .replace(" AM", "")
@@ -141,79 +120,431 @@ function initializeFriends(): void {
         return `${startText}–${formatTime(end)}`;
     };
 
+    // "Tuesday" -> "TUE, OCT 21" using the date in the current week
     const formatDay = (dayName: string): string => {
         const today = new Date();
         const daysSinceMonday = (today.getDay() + 6) % 7;
         const date = new Date(today);
 
         date.setDate(
-            today.getDate()
-            - daysSinceMonday
-            + dayNames.indexOf(dayName),
+            today.getDate() - daysSinceMonday + dayNames.indexOf(dayName),
         );
 
-        const month = date.toLocaleDateString(
-            "en-US",
-            { month: "short" },
-        );
-
+        const month = date.toLocaleDateString("en-US", { month: "short" });
         return `${dayName.slice(0, 3)}, ${month} ${date.getDate()}`.toUpperCase();
     };
 
+    // 90 -> "90 minutes", 120 -> "2 hours"
     const formatLength = (duration: number): string => {
         if (duration < 120) {
             return `${duration} minutes`;
         }
 
         const hours = duration / 60;
-
         return `${Number.isInteger(hours) ? hours : hours.toFixed(1)} hours`;
     };
 
-    const showFreeMessage = (
-        message: string,
-        isError: boolean,
-    ): void => {
-        freePeriods.replaceChildren();
+    const displayName = (userId: string | null): string => state.friends.find(
+        (friend) => friend.user_id === userId,
+    )?.username ?? "Friend";
 
+    const sharedCount = (userId: string): number =>
+        usersById.get(userId)?.schedules.length ?? 0;
+
+    const makeButton = (
+        text: string,
+        classes: string,
+        action: () => Promise<void>,
+        label: string,
+    ): HTMLButtonElement => {
+        const button = makeElement("button", classes, text);
+        button.type = "button";
+        button.setAttribute("aria-label", label);
+
+        button.addEventListener("click", async () => {
+            button.disabled = true;
+
+            try {
+                await action();
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        return button;
+    };
+
+    // Run a server change, show its outcome, then reload everything from the server.
+    const perform = async (
+        request: () => Promise<{ message?: string } | undefined>,
+        element: HTMLElement,
+        success?: string,
+    ): Promise<void> => {
+        try {
+            const result = await request();
+            showMessage(element, success ?? result?.message ?? "Done.");
+        } catch (error) {
+            showMessage(element, errorMessage(error), true);
+        }
+
+        await refresh();
+    };
+
+    const applyData = (lists: FriendLists, shares: ScheduleShare[]): void => {
+        const currentUser = getUserById(scheduleState.currentUserId);
+        schedules.splice(0, schedules.length, ...(currentUser?.schedules ?? []));
+        usersById.clear();
+
+        scheduleState.users
+            .filter((user) => user.id !== scheduleState.currentUserId)
+            .forEach((user) => usersById.set(user.id, user));
+
+        state.incoming = lists.incoming_requests;
+        state.outgoing = lists.outgoing_requests;
+        state.friends = lists.friends;
+        state.shares = shares;
+
+        if (!schedules.some((schedule) => schedule.id === state.selectedScheduleId)) {
+            state.selectedScheduleId = schedules[0]?.id ?? "";
+        }
+
+        const stillFriend = state.friends.some(
+            (friend) => friend.user_id === state.selectedFriend,
+        );
+
+        if (state.selectedFriend !== "" && !stillFriend) {
+            state.selectedFriend = state.friends[0]?.user_id ?? "";
+        }
+    };
+
+    const refresh = async (): Promise<void> => {
+        try {
+            const [lists, shares] = await fetchLists();
+            await loadScheduleData();
+            applyData(lists, shares);
+        } catch (error) {
+            showMessage(searchMessage, errorMessage(error), true);
+        }
+
+        renderAll();
+    };
+
+    const friendItem = (name: string, subtitle: string): HTMLLIElement => {
+        const item = makeElement("li", "friend-row");
+        const details = makeElement("div", "friend-details");
+
+        details.append(
+            makeElement("p", "friend-name", name),
+            makeElement("p", "friend-sub", subtitle),
+        );
+
+        item.append(details);
+        return item;
+    };
+
+    const requestItem = (
+        username: string,
+        subtitle: string,
+        buttons: HTMLButtonElement[],
+    ): HTMLLIElement => {
+        const item = friendItem(username, subtitle);
+        const actions = makeElement("div", "request-actions");
+
+        actions.append(...buttons);
+        item.append(actions);
+        return item;
+    };
+
+    const renderRequests = (): void => {
+        requestList.replaceChildren();
+        // the number next to the Requests tab
+        requestCount.textContent = state.incoming.length
+            ? String(state.incoming.length)
+            : "";
+        noRequests.classList.toggle(
+            "hidden",
+            state.incoming.length + state.outgoing.length > 0,
+        );
+
+        state.incoming.forEach((request) => {
+            requestList.append(requestItem(request.username, "Wants to be your friend", [
+                makeButton("Accept", "page-button request-button", () => perform(
+                    () => apiRequest(
+                        `/api/friends/requests/${request.id}/accept`,
+                        { method: "POST" },
+                    ),
+                    searchMessage,
+                    `You and ${request.username} are now friends.`,
+                ), `Accept friend request from ${request.username}`),
+                makeButton("Decline", "secondary-button request-button", () => perform(
+                    () => apiRequest(
+                        `/api/friends/requests/${request.id}`,
+                        { method: "DELETE" },
+                    ),
+                    searchMessage,
+                ), `Decline friend request from ${request.username}`),
+            ]));
+        });
+
+        state.outgoing.forEach((request) => {
+            requestList.append(requestItem(
+                request.username,
+                "Request sent, waiting for a reply",
+                [
+                    makeButton("Cancel", "secondary-button request-button", () => perform(
+                        () => apiRequest(
+                            `/api/friends/requests/${request.id}`,
+                            { method: "DELETE" },
+                        ),
+                        searchMessage,
+                    ), `Cancel friend request to ${request.username}`),
+                ],
+            ));
+        });
+    };
+
+    const renderFriends = (): void => {
+        friendsList.replaceChildren();
+        friendCount.textContent = String(state.friends.length);
+        noFriends.classList.toggle("hidden", state.friends.length > 0);
+
+        state.friends.forEach((friend) => {
+            const count = sharedCount(friend.user_id);
+            const status = count
+                ? `Shared ${count} ${count === 1 ? "schedule" : "schedules"} with you`
+                : "Hasn't shared a schedule with you yet";
+            const item = friendItem(friend.username, status);
+
+            const removeButton = makeButton("Remove", "friend-remove", async () => {
+                if (!window.confirm(
+                    `Remove ${friend.username} as a friend? They will no longer see schedules you shared with them.`,
+                )) {
+                    return;
+                }
+
+                await perform(
+                    () => apiRequest(`/api/friends/${friend.id}`, { method: "DELETE" }),
+                    searchMessage,
+                    `${friend.username} was removed from your friends.`,
+                );
+            }, `Remove ${friend.username} as a friend`);
+
+            // The check box picks who you compare with. The free time API only takes
+            // one friend at a time, so checking one friend unchecks the other ones.
+            const checkbox = makeElement("input", "friend-check");
+            checkbox.type = "checkbox";
+            checkbox.checked = state.selectedFriend === friend.user_id;
+            checkbox.setAttribute("aria-label", `Compare schedules with ${friend.username}`);
+
+            checkbox.addEventListener("change", () => {
+                state.selectedFriend = checkbox.checked ? friend.user_id : "";
+                renderFriends();
+                renderFriendSchedulePicker();
+                renderCalendar();
+                void renderFreePeriods();
+            });
+
+            item.append(removeButton, checkbox);
+            friendsList.append(item);
+        });
+    };
+
+    // Fill a picker with schedules, or one disabled placeholder when there are none.
+    const fillPicker = (
+        picker: HTMLSelectElement,
+        options: Schedule[],
+        emptyText: string,
+        value: string,
+    ): void => {
+        picker.replaceChildren();
+
+        options.forEach((schedule) => {
+            const option = document.createElement("option");
+            option.value = schedule.id;
+            option.textContent = schedule.name;
+            picker.append(option);
+        });
+
+        if (options.length === 0) {
+            const option = document.createElement("option");
+            option.value = "";
+            option.textContent = emptyText;
+            picker.append(option);
+        }
+
+        picker.disabled = options.length === 0;
+        picker.value = value;
+    };
+
+    const renderSharedSchedulePicker = (): void => {
+        fillPicker(
+            sharedSchedulePicker,
+            schedules,
+            "No schedules yet",
+            state.selectedScheduleId,
+        );
+    };
+
+    // same look as the schedule picker above, filled with the checked friend's shared schedules
+    const renderFriendSchedulePicker = (): void => {
+        const friendSchedules = state.selectedFriend
+            ? usersById.get(state.selectedFriend)?.schedules ?? []
+            : [];
+
+        if (!friendSchedules.some(
+            (schedule) => schedule.id === state.selectedFriendScheduleId,
+        )) {
+            state.selectedFriendScheduleId = friendSchedules[0]?.id ?? "";
+        }
+
+        fillPicker(
+            friendSchedulePicker,
+            friendSchedules,
+            "Nothing shared yet",
+            state.selectedFriendScheduleId,
+        );
+    };
+
+    const renderViewers = (): void => {
+        scheduleViewers.replaceChildren();
+        addScheduleViewer.replaceChildren();
+
+        const schedule = schedules.find(
+            (item) => item.id === state.selectedScheduleId,
+        );
+        const viewers = schedule
+            ? state.shares.filter((share) => share.schedule_id === schedule.id)
+            : [];
+        const viewerIds = new Set(viewers.map((share) => share.friend_id));
+        const available = state.friends.filter(
+            (friend) => !viewerIds.has(friend.user_id),
+        );
+
+        const defaultOption = document.createElement("option");
+        defaultOption.value = "";
+        defaultOption.textContent = state.friends.length
+            ? "Share with friend..."
+            : "Add a friend first";
+        addScheduleViewer.append(defaultOption);
+
+        available.forEach((friend) => {
+            const option = document.createElement("option");
+            option.value = friend.user_id;
+            option.textContent = friend.username;
+            addScheduleViewer.append(option);
+        });
+
+        const canShare = Boolean(schedule) && available.length > 0;
+        addScheduleViewer.disabled = !canShare;
+        addScheduleViewerButton.disabled = !canShare;
+        noScheduleViewers.classList.toggle("hidden", viewers.length > 0);
+
+        if (!schedule) {
+            showMessage(
+                sharingStatus,
+                "Create a schedule on the Schedule page to share it with friends.",
+            );
+            return;
+        }
+
+        viewers.forEach((share) => {
+            const chip = makeElement("span", "viewer-chip", share.username);
+
+            chip.append(makeButton("×", "viewer-remove", () => perform(
+                () => apiRequest(`/api/friends/shares/${share.id}`, { method: "DELETE" }),
+                sharingStatus,
+                `Stopped sharing ${schedule.name} with ${share.username}.`,
+            ), `Stop sharing with ${share.username}`));
+
+            scheduleViewers.append(chip);
+        });
+
+        if (!sharingStatus.textContent) {
+            sharingStatus.textContent = viewers.length === 0
+                ? `${schedule.name} is private.`
+                : `${schedule.name} is shared with ${viewers.length} ${viewers.length === 1 ? "friend" : "friends"}.`;
+        }
+    };
+
+    const showFreeMessage = (message: string, isError = false): void => {
+        freePeriods.replaceChildren();
         freePeriods.className = isError
             ? "plan-cards plan-message plan-error"
             : "plan-cards plan-message";
-
         freePeriods.textContent = message;
+    };
+
+    const clearFreeTime = (message: string): void => {
+        state.freeDays = [];
+        freeTotal.textContent = "Shared free time this week";
+        showFreeMessage(message);
+        renderCalendar();
+    };
+
+    const renderFreeCards = (cards: FreeCard[]): void => {
+        freePeriods.className = "plan-cards";
+        freePeriods.replaceChildren();
+
+        // the design has room for 3 cards, the first one is the gold "Best match"
+        // longest first, so the first card really is the best match
+        [...cards].sort((a, b) => b.duration - a.duration).slice(0, 3).forEach((card, index) => {
+            const isBest = index === 0;
+            const item = makeElement(
+                "article",
+                isBest ? "plan-card plan-best" : "plan-card",
+            );
+            const link = makeElement("a", "plan-button", "Make a plan ↗");
+            link.href = "/schedule";
+
+            item.append(
+                makeElement("p", "plan-day", formatDay(card.day)),
+                makeElement("p", "plan-time", formatRange(card.start, card.end)),
+                makeElement(
+                    "p",
+                    "plan-length",
+                    isBest
+                        ? `${formatLength(card.duration)} · Best match`
+                        : `${formatLength(card.duration)} together`,
+                ),
+                link,
+            );
+
+            freePeriods.append(item);
+        });
     };
 
     const renderFreePeriods = async (): Promise<void> => {
         const requestSequence = ++freeTimeRequestSequence;
 
         if (!state.selectedFriend) {
-            state.freeDays = [];
-            freeTotal.textContent = "Shared free time this week";
+            clearFreeTime(state.friends.length > 0
+                ? "Check a friend to compare shared free time."
+                : "Add a friend to compare shared free time.");
+            return;
+        }
 
-            showFreeMessage(
-                state.friends.length > 0
-                    ? "Check a friend to compare shared free time."
-                    : "Add a friend to compare shared free time.",
-                false,
+        const friendUser = usersById.get(state.selectedFriend);
+
+        if (!friendUser) {
+            clearFreeTime(
+                `${displayName(state.selectedFriend)} hasn't shared a schedule with you yet, so there is nothing to compare.`,
             );
-
-            renderCalendar();
             return;
         }
 
         try {
-            const result = await apiRequest<SharedFreeTime>(
-                "/api/shared-free-time",
-                {
-                    method: "POST",
-                    body: JSON.stringify({
-                        friendUsername: state.selectedFriend,
-                        startTime: freeTimeStart.value,
-                        endTime: freeTimeEnd.value,
-                        minimumDuration: Number(minimumFreeDuration.value),
-                    }),
-                },
-            );
+            const result = await apiRequest<SharedFreeTime>("/api/shared-free-time", {
+                method: "POST",
+                // one of your schedules against one of the friend's, both picked under Sharing settings
+                body: JSON.stringify({
+                    friendId: friendUser.id,
+                    scheduleId: state.selectedScheduleId || null,
+                    friendScheduleId: state.selectedFriendScheduleId || null,
+                    startTime: freeTimeStart.value,
+                    endTime: freeTimeEnd.value,
+                    minimumDuration: Number(minimumFreeDuration.value),
+                }),
+            });
 
             if (requestSequence !== freeTimeRequestSequence) {
                 return;
@@ -221,6 +552,7 @@ function initializeFriends(): void {
 
             state.freeDays = result.days;
 
+            // show the day of the first free period so the gold part is on screen right away
             if (!state.dayPicked && result.days.length > 0) {
                 state.selectedDay = dayNames.indexOf(result.days[0].day);
             }
@@ -228,72 +560,26 @@ function initializeFriends(): void {
             renderCalendar();
 
             if (result.days.length === 0) {
-                freeTotal.textContent =
-                    "0 hours of shared free time this week";
-
+                freeTotal.textContent = "0 hours of shared free time this week";
                 showFreeMessage(
                     `No shared free periods of at least ${minimumFreeDuration.value} minutes within the selected hours.`,
-                    false,
                 );
-
                 return;
             }
 
-            const cards: FreeCard[] = [];
-            let totalMinutes = 0;
-
-            result.days.forEach(({ day, periods }) => {
-                periods.forEach(({ start, end }) => {
-                    const duration = toMinutes(end) - toMinutes(start);
-
-                    totalMinutes += duration;
-                    cards.push({ day, start, end, duration });
-                });
-            });
-
+            // one card for each free period, and add up the total for the line under the heading
+            const cards: FreeCard[] = result.days.flatMap(({ day, periods }) =>
+                periods.map(({ start, end }) => ({
+                    day,
+                    start,
+                    end,
+                    duration: toMinutes(end) - toMinutes(start),
+                })));
+            const totalMinutes = cards.reduce((sum, card) => sum + card.duration, 0);
             const totalHours = Math.round((totalMinutes / 60) * 10) / 10;
 
-            freeTotal.textContent =
-                `${totalHours} hours of shared free time this week`;
-
-            freePeriods.className = "plan-cards";
-            freePeriods.replaceChildren();
-
-            cards.slice(0, 3).forEach((card, index) => {
-                const isBest = index === 0;
-
-                const item = makeElement(
-                    "article",
-                    isBest ? "plan-card plan-best" : "plan-card",
-                );
-
-                const link = makeElement(
-                    "a",
-                    "plan-button",
-                    "Make a plan ↗",
-                );
-
-                link.href = "/schedule";
-
-                item.append(
-                    makeElement("p", "plan-day", formatDay(card.day)),
-                    makeElement(
-                        "p",
-                        "plan-time",
-                        formatRange(card.start, card.end),
-                    ),
-                    makeElement(
-                        "p",
-                        "plan-length",
-                        isBest
-                            ? `${formatLength(card.duration)} · Best match`
-                            : `${formatLength(card.duration)} together`,
-                    ),
-                    link,
-                );
-
-                freePeriods.append(item);
-            });
+            freeTotal.textContent = `${totalHours} hours of shared free time this week`;
+            renderFreeCards(cards);
         } catch (error) {
             if (requestSequence !== freeTimeRequestSequence) {
                 return;
@@ -305,292 +591,10 @@ function initializeFriends(): void {
         }
     };
 
-    const displayName = (username: string): string => username;
-
-    const makeButton = (
-        text: string,
-        classes: string,
-        action: () => void,
-        label: string,
-    ): HTMLButtonElement => {
-        const button = makeElement("button", classes, text);
-
-        button.type = "button";
-        button.setAttribute("aria-label", label);
-        button.addEventListener("click", action);
-
-        return button;
-    };
-
-    const renderRequests = (): void => {
-        requestList.replaceChildren();
-
-        requestCount.textContent = state.requests.length > 0
-            ? String(state.requests.length)
-            : "";
-
-        noRequests.classList.toggle(
-            "hidden",
-            state.requests.length > 0,
-        );
-
-        state.requests.forEach((request) => {
-            const item = makeElement("li", "friend-row");
-            const details = makeElement("div", "friend-details");
-            const requestName = displayName(request.username);
-
-            details.append(
-                makeElement("p", "friend-name", requestName),
-                makeElement("p", "friend-sub", request.major),
-            );
-
-            const actions = makeElement("div", "request-actions");
-
-            actions.append(
-                makeButton(
-                    "Accept",
-                    "page-button request-button",
-                    () => {
-                        const directoryEntry = usersByUsername.get(
-                            request.username,
-                        );
-
-                        if (!directoryEntry) {
-                            const newUser: FriendUser = {
-                                username: request.username,
-                                major: request.major,
-                                status: "Free now",
-                                schedules: [],
-                            };
-
-                            users.push(newUser);
-                            usersByUsername.set(
-                                request.username,
-                                newUser,
-                            );
-                        }
-
-                        state.friends.push({
-                            username: request.username,
-                        });
-
-                        state.requests = state.requests.filter(
-                            (item) => item.id !== request.id,
-                        );
-
-                        renderAll();
-                    },
-                    `Accept ${requestName}'s request`,
-                ),
-                makeButton(
-                    "Decline",
-                    "secondary-button request-button",
-                    () => {
-                        state.requests = state.requests.filter(
-                            (item) => item.id !== request.id,
-                        );
-
-                        renderRequests();
-                    },
-                    `Decline ${requestName}'s request`,
-                ),
-            );
-
-            item.append(details, actions);
-            requestList.append(item);
-        });
-    };
-
-    const renderFriends = (): void => {
-        friendsList.replaceChildren();
-        friendCount.textContent = String(state.friends.length);
-
-        noFriends.classList.toggle(
-            "hidden",
-            state.friends.length > 0,
-        );
-
-        state.friends.forEach((friend) => {
-            const user = usersByUsername.get(friend.username);
-            const count = user?.schedules.length ?? 0;
-
-            const status =
-                `${count} shared ${count === 1 ? "schedule" : "schedules"}`;
-
-            const friendName = displayName(friend.username);
-            const item = makeElement("li", "friend-row");
-            const details = makeElement("div", "friend-details");
-
-            details.append(
-                makeElement("p", "friend-name", friendName),
-                makeElement("p", "friend-sub", status),
-            );
-
-            const removeButton = makeButton(
-                "Remove",
-                "friend-remove",
-                () => {
-                    state.friends = state.friends.filter(
-                        (item) => item.username !== friend.username,
-                    );
-
-                    Object.values(state.viewers).forEach((viewers) => {
-                        const viewerIndex = viewers.indexOf(
-                            friend.username,
-                        );
-
-                        if (viewerIndex >= 0) {
-                            viewers.splice(viewerIndex, 1);
-                        }
-                    });
-
-                    if (state.selectedFriend === friend.username) {
-                        state.selectedFriend =
-                            state.friends[0]?.username ?? "";
-                    }
-
-                    renderAll();
-                },
-                `Remove ${friendName} from friends`,
-            );
-
-            const checkbox = makeElement("input", "friend-check");
-
-            checkbox.type = "checkbox";
-            checkbox.checked = state.selectedFriend === friend.username;
-
-            checkbox.setAttribute(
-                "aria-label",
-                `Compare schedules with ${friendName}`,
-            );
-
-            checkbox.addEventListener("change", () => {
-                state.selectedFriend = checkbox.checked
-                    ? friend.username
-                    : "";
-
-                renderFriends();
-                renderCalendar();
-                void renderFreePeriods();
-            });
-
-            item.append(details, removeButton, checkbox);
-            friendsList.append(item);
-        });
-    };
-
-    const renderViewers = (): void => {
-        const schedule = schedules.find(
-            (item) => item.id === state.selectedScheduleId,
-        );
-
-        scheduleViewers.replaceChildren();
-
-        if (!schedule) {
-            addScheduleViewer.replaceChildren();
-            addScheduleViewerButton.disabled = true;
-            noScheduleViewers.classList.remove("hidden");
-
-            sharingStatus.textContent =
-                "Create a schedule to share it with friends.";
-
-            return;
-        }
-
-        const viewers = state.viewers[schedule.id] ?? [];
-
-        noScheduleViewers.classList.toggle(
-            "hidden",
-            viewers.length > 0,
-        );
-
-        addScheduleViewer.replaceChildren();
-
-        const defaultOption = document.createElement("option");
-
-        defaultOption.value = "";
-        defaultOption.textContent = "Share with friend...";
-        addScheduleViewer.append(defaultOption);
-
-        state.friends.filter(
-            (friend) => !viewers.includes(friend.username),
-        ).forEach((friend) => {
-            const option = document.createElement("option");
-
-            option.value = friend.username;
-            option.textContent = displayName(friend.username);
-            addScheduleViewer.append(option);
-        });
-
-        addScheduleViewerButton.disabled =
-            addScheduleViewer.options.length <= 1;
-
-        viewers.forEach((username) => {
-            const chip = makeElement(
-                "span",
-                "viewer-chip",
-                displayName(username),
-            );
-
-            const removeButton = makeButton(
-                "×",
-                "viewer-remove",
-                () => {
-                    state.viewers[schedule.id] = viewers.filter(
-                        (viewer) => viewer !== username,
-                    );
-
-                    renderViewers();
-                },
-                `Stop sharing with ${displayName(username)}`,
-            );
-
-            chip.append(removeButton);
-            scheduleViewers.append(chip);
-        });
-
-        publicSharingToggle.checked =
-            state.publicSchedules.has(schedule.id);
-
-        sharingStatus.textContent = publicSharingToggle.checked
-            ? `${schedule.name} is public and visible to anyone with its link.`
-            : `${schedule.name} is shared with ${viewers.length} ${viewers.length === 1 ? "friend" : "friends"}.`;
-    };
-
-    const renderSharedSchedulePicker = (): void => {
-        sharedSchedulePicker.replaceChildren();
-
-        schedules.forEach((schedule) => {
-            const option = document.createElement("option");
-
-            option.value = schedule.id;
-            option.textContent = schedule.name;
-            sharedSchedulePicker.append(option);
-        });
-
-        if (!schedules.some(
-            (schedule) => schedule.id === state.selectedScheduleId,
-        )) {
-            state.selectedScheduleId = schedules[0]?.id ?? "";
-        }
-
-        sharedSchedulePicker.value = state.selectedScheduleId;
-    };
-
-    const checkSelectedFriend = (): void => {
-        const stillFriend = state.friends.some(
-            (friend) => friend.username === state.selectedFriend,
-        );
-
-        if (state.selectedFriend && !stillFriend) {
-            state.selectedFriend = state.friends[0]?.username ?? "";
-        }
-    };
-
     const { renderCalendar } = createRenderer({
         state,
         schedules,
-        usersByUsername,
+        usersById,
         displayName,
         makeElement,
     });
@@ -599,75 +603,77 @@ function initializeFriends(): void {
         renderRequests();
         renderFriends();
         renderSharedSchedulePicker();
+        renderFriendSchedulePicker();
         renderViewers();
-        checkSelectedFriend();
         renderCalendar();
         void renderFreePeriods();
     };
 
     friendForm.addEventListener("submit", async (submitEvent) => {
         submitEvent.preventDefault();
-
         const enteredName = usernameInput.value.trim().replace(/^@/, "");
-        searchMessage.className = "text-sm";
 
         if (!enteredName) {
-            searchMessage.textContent =
-                "Enter a username to send a friend request.";
-
-            searchMessage.classList.add("text-red-600");
+            showMessage(searchMessage, "Enter a username to send a friend request.", true);
             return;
         }
 
+        inviteButton.disabled = true;
+
         try {
-            const result = await apiRequest<{ message: string }>(
-                "/api/friends/requests",
-                {
-                    method: "POST",
-                    body: JSON.stringify({ username: enteredName }),
-                },
-            );
+            const result = await apiRequest<{ message: string }>("/api/friends/requests", {
+                method: "POST",
+                body: JSON.stringify({ username: enteredName }),
+            });
 
             usernameInput.value = "";
-            searchMessage.textContent = result.message;
-            searchMessage.classList.add("text-purple-700");
+            showMessage(searchMessage, result.message);
+            await refresh();
         } catch (error) {
-            searchMessage.textContent = errorMessage(error);
-            searchMessage.classList.add("text-red-600");
+            showMessage(searchMessage, errorMessage(error), true);
+        } finally {
+            inviteButton.disabled = false;
         }
     });
 
     sharedSchedulePicker.addEventListener("change", () => {
         state.selectedScheduleId = sharedSchedulePicker.value;
+        sharingStatus.textContent = "";
         renderViewers();
+        renderCalendar();
+        void renderFreePeriods();
     });
 
-    addScheduleViewerButton.addEventListener("click", () => {
-        const username = addScheduleViewer.value;
+    friendSchedulePicker.addEventListener("change", () => {
+        state.selectedFriendScheduleId = friendSchedulePicker.value;
+        renderCalendar();
+        void renderFreePeriods();
+    });
 
-        if (!username) {
+    addScheduleViewerButton.addEventListener("click", async () => {
+        const friendId = addScheduleViewer.value;
+        const schedule = schedules.find(
+            (item) => item.id === state.selectedScheduleId,
+        );
+
+        if (!friendId || !schedule) {
+            showMessage(sharingStatus, "Choose a friend to share with.", true);
             return;
         }
 
-        const viewers = state.viewers[state.selectedScheduleId];
+        addScheduleViewerButton.disabled = true;
 
-        if (viewers && !viewers.includes(username)) {
-            viewers.push(username);
-        }
-
-        renderViewers();
+        await perform(
+            () => apiRequest("/api/friends/shares", {
+                method: "POST",
+                body: JSON.stringify({ schedule_id: schedule.id, friend_id: friendId }),
+            }),
+            sharingStatus,
+            `${schedule.name} is now shared with ${displayName(friendId)}.`,
+        );
     });
 
-    publicSharingToggle.addEventListener("change", () => {
-        if (publicSharingToggle.checked) {
-            state.publicSchedules.add(state.selectedScheduleId);
-        } else {
-            state.publicSchedules.delete(state.selectedScheduleId);
-        }
-
-        renderViewers();
-    });
-
+    // the arrows next to the date move the overlap chart one day back or forward
     requiredElement("#day-previous").addEventListener("click", () => {
         state.selectedDay = (state.selectedDay + 6) % 7;
         state.dayPicked = true;
@@ -680,35 +686,29 @@ function initializeFriends(): void {
         renderCalendar();
     });
 
+    // Friends / Requests / Sharing settings tabs. Anything with data-tab switches the panel.
     const showTab = (name: string): void => {
         document.querySelectorAll(".friends-panel").forEach((panel) => {
-            panel.classList.toggle(
-                "hidden",
-                panel.id !== `tab-${name}`,
-            );
+            panel.classList.toggle("hidden", panel.id !== `tab-${name}`);
         });
 
-        document.querySelectorAll<HTMLElement>(
-            ".friends-tab",
-        ).forEach((tab) => {
+        document.querySelectorAll<HTMLElement>(".friends-tab").forEach((tab) => {
             tab.classList.toggle("active", tab.dataset.tab === name);
+            tab.setAttribute("aria-pressed", String(tab.dataset.tab === name));
         });
     };
 
-    document.querySelectorAll<HTMLElement>(
-        "[data-tab]",
-    ).forEach((button) => {
-        button.addEventListener("click", () => {
-            showTab(button.dataset.tab ?? "friends");
-        });
+    document.querySelectorAll<HTMLElement>("[data-tab]").forEach((button) => {
+        button.addEventListener("click", () => showTab(button.dataset.tab ?? ""));
     });
 
     [freeTimeStart, freeTimeEnd].forEach((input) => {
-        input.addEventListener("input", renderFreePeriods);
-        input.addEventListener("change", renderFreePeriods);
+        input.addEventListener("input", () => void renderFreePeriods());
+        input.addEventListener("change", () => void renderFreePeriods());
     });
 
-    minimumFreeDuration.addEventListener("change", renderFreePeriods);
+    minimumFreeDuration.addEventListener("change", () => void renderFreePeriods());
 
+    applyData(initialLists, initialShares);
     renderAll();
 }
