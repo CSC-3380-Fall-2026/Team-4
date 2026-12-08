@@ -5,7 +5,7 @@
     "moduleResolution": "Bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "rootDir": "app/frontend",
-    "outDir": "app/static/build",
+    "outDir": "app/static/js",
     "allowJs": false,
     "strict": true,
     "noEmitOnError": true,
