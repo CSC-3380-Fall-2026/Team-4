@@ -3,10 +3,9 @@
 
     const done_key = "tigerdrive.workday_done";
 
-    function plural(count, one, many) {
-        return `${count} ${count === 1 ? one : many}`;
-    }
-
+ function plural(count: number, one: string, many: string): string {
+    return `${count} ${count === 1 ? one : many}`;
+}
     // Say in one sentence what a sync saved.
     function summary(data) {
         const parts = [
