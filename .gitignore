@@ -206,3 +206,8 @@ node_modules/
 node_modules/
 .venv312/
 .vercel/
+
+# Browser files generated from TypeScript
+/app/static/js/
+/app/static/build/
+*.tsbuildinfo
