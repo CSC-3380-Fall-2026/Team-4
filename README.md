@@ -1,10 +1,10 @@
-# [ Tiger-Class-Drive] : [Team 4]
+# Tiger-Class-Drive : Team 4
 # Members
-Project Manager: [Achilles Caceres ] ([PapaEmeritusCoder])\
-Communications Lead: [Connor Brito] ([LostCalm2])\
-Git Master:   ([Nihal Mohapatro] )     ([Blaze34536])\
-Design Lead: ([William Bradford ])    ([wiIIyt])\
-Quality Assurance Tester: ([Ahnaf Chowdhury ])   ([ahnaf224])
+- Project Manager: Achilles Caceres (PapaEmeritusCoder)
+- Communications Lead: Connor Brito (LostCalm2)
+- Git Master:   Nihal Mohapatro (Blaze34536)
+- Design Lead: William Bradford (wiIIyt)
+- Quality Assurance Tester: Ahnaf Chowdhury (ahnaf224)
 
 # About Our Software
 Tiger-Class-Drive is a smart scheduling tool that brings several scheduling and academic history tools together so students have the best scheduling experience. It is built on the Python library FastAPI and serves its pages with Jinja. Tiger-Class-Drive currently helps you keep track of your degree progress, lets you add your past academic history from Workday, helps you compare schedules with friends, and keeps all your schedules on one page.
@@ -14,10 +14,10 @@ Tiger-Class-Drive is a smart scheduling tool that brings several scheduling and 
 - Windows
 
 # Important Links
-Kanban Board: [https://github.com/orgs/CSC-3380-Fall-2026/projects/6/views/1]\
-Designs: [https://www.figma.com/proto/OGJkOTlSs3gKRG8gxCXiUi/Tiger-Class-Drive?node-id=2-7&t=Zzvs7lXQcMQjwnWF-1&scaling=scale-down&content-scaling=fixed&page-id=0%3A1&starting-point-node-id=2%3A7&show-proto-sidebar=1]\
-Styles Guide(s): [https://docs.google.com/document/d/1lb0NsES7KNL0gcBS0lKdo6mIHRc-wTw1EYfAR7Z1_LI/edit?usp=sharing] (the short version is in `STYLE-GUIDE.md`)\
-Website: [https://team-4-delta.vercel.app/] (Workday integration doesn't work on the website, only when run locally)
+- [Kanban Board](https://github.com/orgs/CSC-3380-Fall-2026/projects/6/views/1)
+- [Designs](https://www.figma.com/proto/OGJkOTlSs3gKRG8gxCXiUi/Tiger-Class-Drive?node-id=2-7&t=Zzvs7lXQcMQjwnWF-1&scaling=scale-down&content-scaling=fixed&page-id=0%3A1&starting-point-node-id=2%3A7&show-proto-sidebar=1)
+- [Styles Guide](https://docs.google.com/document/d/1lb0NsES7KNL0gcBS0lKdo6mIHRc-wTw1EYfAR7Z1_LI/edit?usp=sharing) (the short version is in `STYLE-GUIDE.md`)
+- [Website](https://team-4-delta.vercel.app/) (Workday integration doesn't work on the website, only when run locally)
 
 # How to Run Dev and Test Environment
 
@@ -62,6 +62,8 @@ python -m venv .venv
 # Windows: .\.venv\Scripts\Activate.ps1
 # Linux:   source .venv/bin/activate
 pip install -r requirements.txt
+npm install
+npm run build
 ```
 
 Settings: copy `.env.example` to `.env` (in the root folder or in `app/`) and fill in your Supabase project's values. NEVER commit `.env`.
@@ -70,14 +72,19 @@ SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_KEY=your-publishable-key
 ```
 
-Database: open the Supabase SQL editor and run `database/tiger_setup.sql` once. It is safe to run again after pulling changes.
+Database: open the Supabase SQL editor and run `database/tiger_setup.sql` once. It is safe to run again after pulling changes. (disregard if you have our supabase url)
 
 Run the site:
 ```sh
-cd app
-fastapi dev tiger_app.py    # reloads when you save a file
-fastapi run tiger_app.py    # how it runs for real
+fastapi run
 ```
+
+ONLY if command above doesn't run for any reason:
+```sh
+cd app
+fastapi run tigerapp.py
+```
+
 Then open http://localhost:8000.
 
 Workday sync (local only, off on Vercel, LSU Workday pages only):
