@@ -82,7 +82,7 @@ fastapi run
 ONLY if command above doesn't run for any reason:
 ```sh
 cd app
-fastapi run tigerapp.py
+fastapi run tiger_app.py
 ```
 
 Then open http://localhost:8000.
