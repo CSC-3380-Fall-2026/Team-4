@@ -87,6 +87,7 @@ export const scheduleState: ScheduleState = {
     metrics: {},
     selectedScheduleId: "",
     editingEventId: null,
+    hiddenScheduleIds: new Set(),
 };
 
 export class ApiError extends Error {

@@ -5,7 +5,7 @@
 
 {% if saved %}{{ show_message("success", "Profile saved", "Your username, GPA, credit hours, and courses were saved.") }}{% endif %}
 {% if error %}{{ show_message("error", "Profile problem", error) }}{% endif %}
-{% if draft %}{{ show_message("success", "Transcript parsed", "Review the GPA, credit hours, and courses below, then click Save changes to keep them. Nothing is saved yet.") }}{% endif %}
+{% if draft is defined and draft %}{{ show_message("success", "Transcript parsed", "Review the GPA, credit hours, and courses below, then click Save changes to keep them. Nothing is saved yet.") }}{% endif %}
 
 {% if not profile %}
     {{ show_message("empty", "Log in to see your profile", "Your own account information will appear after you log in.", "/login", "Log in") }}
@@ -24,7 +24,7 @@
     <div class="profile-left">
         {% if not profile.data_error %}
         <section class="page-card record-card">
-            <h2>Your TigerDrive record</h2>
+            <h2>Academic Record</h2>
 
             <div class="field-grid">
                 <div class="form-field field-wide">
@@ -34,34 +34,34 @@
 
                 <div class="form-field field-wide">
                     <label for="username">Username</label>
-                    <input id="username" name="username" value="{{ form.username if form else (profile.username or '') }}" maxlength="40"
+                    <input id="username" name="username" value="{{ form.username if (form is defined and form) else (profile.username or '') }}" maxlength="40"
                            placeholder="Friends find you by this name">
                 </div>
 
                 <div class="form-field">
                     <label for="gpa">Current cumulative GPA</label>
                     <input id="gpa" name="gpa"
-                           value="{% if form %}{{ form.gpa }}{% elif profile.gpa is not none %}{{ '%.2f' | format(profile.gpa) }}{% endif %}"
+                           value="{% if form is defined and form %}{{ form.gpa }}{% elif profile.gpa is not none %}{{ '%.2f' | format(profile.gpa) }}{% endif %}"
                            type="text" inputmode="decimal" maxlength="5" placeholder="For example, 3.25">
                 </div>
                 <div class="form-field">
                     <label for="hours">Completed GPA credit hours</label>
-                    <input id="hours" name="hours" value="{{ form.hours if form else profile.completed_credit_hours }}" type="text"
+                    <input id="hours" name="hours" value="{{ form.hours if (form is defined and form) else profile.completed_credit_hours }}" type="text"
                            inputmode="numeric" maxlength="3" placeholder="For example, 60">
                 </div>
 
                 <div class="form-field field-wide">
                     <label for="courses">Completed courses</label>
-                    <textarea id="courses" name="courses" rows="5" maxlength="5000" aria-describedby="courses-help">{% if form %}{{ form.courses }}{% else %}{% for course in profile.courses %}{{ course.course_code }}, {{ course.credits }}, {{ course.course_name }}
+                    <textarea id="courses" name="courses" rows="5" maxlength="5000" aria-describedby="courses-help">{% if form is defined and form %}{{ form.courses }}{% else %}{% for course in profile.courses %}{{ course.course_code }}, {{ course.credits }}, {{ course.course_name }}
 {% endfor %}{% endif %}</textarea>
                     <p id="courses-help" class="field-help">One course per line: code, credits, name. For example, CSC 1350, 4, Computer Science I.</p>
                 </div>
             </div>
         </section>
 
-        {% if term_gpas %}
+        {% if term_gpas is defined and term_gpas %}
         <section class="page-card term-gpa-card" aria-labelledby="term-gpa-title">
-            <h2 id="term-gpa-title">GPA by term</h2>
+            <h2 id="term-gpa-title">GPA by Term</h2>
             <table class="term-gpa-table">
                 <thead><tr><th scope="col">Term</th><th scope="col">GPA</th></tr></thead>
                 <tbody>
@@ -77,7 +77,7 @@
     </div>
 
     <div class="profile-right">
-        {% if workday and workday.available and not profile.data_error %}
+        {% if workday is defined and workday and workday.available and not profile.data_error %}
         <section class="page-card workday-card" id="workday-card" aria-labelledby="workday-card-title">
             <h2 id="workday-card-title">LSU Workday</h2>
             <p class="field-help">Import your GPA, completed courses and the classes for every term you're registered in.</p>
@@ -94,7 +94,7 @@
 
         {# the upload belongs to #transcript-form above; it fills the record card for review #}
         <section class="page-card transcript-card">
-            <h2>Upload your Transcript</h2>
+            <h2>Upload Transcript</h2>
 
             <label class="upload-button">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -103,20 +103,20 @@
                     <path d="M3 14v6h18v-6"/>
                 </svg>
                 <span>Upload</span>
-                <input class="visually-hidden" type="file" name="transcript" accept="application/pdf" form="transcript-form">
+                <input class="visually-hidden" type="file" name="transcript" accept="application/pdf,.pdf" form="transcript-form">
             </label>
 
             {% if not profile.data_error %}
                 <button class="page-button" type="submit" form="transcript-form">Submit</button>
             {% endif %}
         </section>
+    </div>
 
-        <div class="profile-actions">
-            <a class="secondary-button" href="/profile">Cancel</a>
-            {% if not profile.data_error %}
-                <button class="page-button" type="submit">Save changes</button>
-            {% endif %}
-        </div>
+    <div class="profile-actions">
+        <a class="secondary-button" href="/profile">Cancel</a>
+        {% if not profile.data_error %}
+            <button class="page-button" type="submit">Save changes</button>
+        {% endif %}
     </div>
 </form>
 {% endif %}

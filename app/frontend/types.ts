@@ -56,6 +56,8 @@ export interface ScheduleState {
     metrics: Record<string, ScheduleMetrics>;
     selectedScheduleId: string;
     editingEventId: string | null;
+    // schedules turned off with "show on calendar", remembered per schedule
+    hiddenScheduleIds: Set<string>;
 }
 
 export interface CoursePreset {
