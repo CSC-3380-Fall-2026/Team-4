@@ -50,24 +50,27 @@
     {# ---------- left card: the course rows ---------- #}
     <section id="sem-planner" class="page-card projector-card">
         <div class="projector-top">
-            <h2>GPA Projector.</h2>
+            <div>
+                <h2>GPA Projector</h2>
+                <p class="card-sub">Enter this semester's courses and expected grades to calculate your scenario on the right.</p>
+            </div>
 
             {# picking a saved schedule fills the rows with its courses #}
             {% if schedules %}
-                <label class="visually-hidden" for="planning-schedule">Saved schedule</label>
-                <div class="projector-load">
-                <select id="planning-schedule" name="schedule_id" class="soft-select">
-                    <option value="">Choose a schedule</option>
-                    {% for schedule in schedules %}
-                        <option value="{{ schedule.id }}" {% if schedule.id == schedule_id %}selected{% endif %}>
-                            {{ schedule.name }}
-                        </option>
-                    {% endfor %}
-                </select>
-                <button id="load-button" class="text-link" type="submit" name="action"
-                        value="load_schedule" formnovalidate>
-                    Load courses
-                </button>
+                <div class="projector-load-controls">
+                    <label class="visually-hidden" for="planning-schedule">Saved schedule</label>
+                    <select id="planning-schedule" name="schedule_id" class="soft-select">
+                        <option value="">Choose a schedule</option>
+                        {% for schedule in schedules %}
+                            <option value="{{ schedule.id }}" {% if schedule.id == schedule_id %}selected{% endif %}>
+                                {{ schedule.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    <button id="load-button" class="text-link load-courses-btn" type="submit" name="action"
+                            value="load_schedule" formnovalidate>
+                        Load courses
+                    </button>
                 </div>
             {% else %}
                 <a class="soft-select soft-select-link" href="/schedule">Create a schedule</a>
@@ -80,7 +83,7 @@
                     <tr>
                         <th scope="col">COURSE</th>
                         <th scope="col">CREDITS</th>
-                        <th scope="col">EXPECTED</th>
+                        <th scope="col">EXPECTED GRADE</th>
                         <th scope="col"><span class="visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
@@ -93,7 +96,7 @@
                                 Course {{ loop.index }} name
                             </label>
                             <input id="course-name-{{ loop.index0 }}" class="plain-input" name="course_name"
-                                   value="{{ row.name }}" maxlength="100" placeholder="Course name">
+                                   value="{{ row.name }}" maxlength="100" placeholder="Course name (e.g. CSC 3380)">
                         </td>
 
                         <td>
@@ -139,8 +142,6 @@
             </table>
         </div>
 
-        {# the figma only has the gray note down here. the add button and the target GPA box
-           are extra because the planner needs them to work #}
         <div class="projector-bottom">
             <p class="projector-note">Based on the LSU grade scale · Estimates only, not an official transcript.</p>
 
@@ -148,18 +149,13 @@
                     title="You can plan up to {{ max_rows }} courses">
                 <span aria-hidden="true">+</span> Add a course
             </button>
-
-            <div class="target-field">
-                <label for="target-gpa">Target GPA</label>
-                <input id="target-gpa" name="target_gpa" value="{{ form.target_gpa }}" type="text"
-                       inputmode="decimal" maxlength="32" placeholder="optional">
-            </div>
         </div>
     </section>
 
     {# ---------- right card: the purple what-if box ---------- #}
     <section id="gpa-calc" class="scenario-card" aria-live="polite">
-        <p class="scenario-kicker">YOUR WHAT-IF SCENARIO</p>
+        <p class="scenario-kicker">GPA Scenario</p>
+        <p class="scenario-sub">Uses the courses &amp; expected grades from GPA Projector</p>
 
         <p class="scenario-number" id="planning-results">
             {% if result %}
@@ -169,6 +165,9 @@
             {% endif %}
         </p>
         <p class="scenario-label">projected semester GPA</p>
+
+        <input id="current-gpa" type="hidden" name="current_gpa" value="{{ form.current_gpa }}">
+        <input id="completed-credits" type="hidden" name="completed_credits" value="{{ form.completed_credits }}">
 
         <dl class="scenario-rows">
             <div>
@@ -182,14 +181,17 @@
                 </dd>
             </div>
             <div>
-                <dt><label for="current-gpa">Current cumulative</label></dt>
+                <dt>Current cumulative</dt>
+                <dd>{{ form.current_gpa if form.current_gpa else '0.00' }}</dd>
+            </div>
+            <div>
+                <dt><label for="target-gpa">Target cumulative GPA</label></dt>
                 <dd>
-                    <input id="current-gpa" class="scenario-input" name="current_gpa"
-                           value="{{ form.current_gpa }}" type="text" inputmode="decimal"
-                           maxlength="32" placeholder="0.00" required>
+                    <input id="target-gpa" class="scenario-input" name="target_gpa"
+                           value="{{ form.target_gpa }}" type="text" inputmode="decimal"
+                           maxlength="32" placeholder="optional">
                 </dd>
             </div>
-            {# this row only shows up after you type a target GPA #}
             {% if result and (form.target_gpa.strip() or result.target_error) %}
             <div>
                 <dt>Needed this semester for target</dt>
@@ -212,23 +214,24 @@
 
         <button class="scenario-button" type="submit" name="action" value="calculate"
                 formaction="/planning#planning-results">
-            Save scenario
+            Calculate &amp; Save Scenario
         </button>
 
         <p class="scenario-foot">
-            <label class="visually-hidden" for="completed-credits">Completed GPA credit hours</label>
-            <input id="completed-credits" class="scenario-credits" name="completed_credits"
-                   value="{{ form.completed_credits }}" type="text" inputmode="numeric"
-                   maxlength="32" placeholder="0" required>
-            completed
-            {% if result %}+ {{ result.planned_credits }} in-progress credits{% else %}credits so far{% endif %}
+            {{ form.completed_credits or 0 }} completed credits
+            {% if result %}+ {{ result.planned_credits }} projected credits from GPA Projector{% else %}so far{% endif %}
         </p>
     </section>
 </form>
 
-<div class="planning-bottom{% if progress and progress.overall %} has-picture{% endif %}">
-    {# ---------- bottom: next term's saved schedule (or this term's when none is saved) ---------- #}
-    {% set saved, plan_term, is_next = plan %}
+<div class="planning-bottom{% if progress is defined and progress and progress.overall %} has-picture{% endif %}">
+    {% if plan is defined %}
+        {% set saved, plan_term, is_next = plan %}
+    {% else %}
+        {% set saved = schedules[0] if schedules else none %}
+        {% set plan_term = '' %}
+        {% set is_next = false %}
+    {% endif %}
     <section class="page-card spring-card" id="plan-preview">
         {% set total = namespace(credits=0, classes=0) %}
         {% if saved %}
@@ -242,7 +245,7 @@
 
         <div class="spring-top">
             <div>
-                <h2>{% if is_next and plan_term %}A head start on {{ plan_term }}{% elif plan_term %}Your {{ plan_term }} plan{% else %}Your saved plan{% endif %}</h2>
+                <h2>{% if is_next and plan_term %}Saved {{ plan_term }} Plan{% elif plan_term %}Your {{ plan_term }} Plan{% else %}Saved Schedule Courses{% endif %}</h2>
                 <p class="card-sub">{{ saved.name if saved else 'No saved schedule' }}</p>
             </div>
             <p class="spring-credits">{{ total.credits }} credits</p>
@@ -278,12 +281,11 @@
         </div>
     </section>
 
-    {# ---------- degree credit hours, from Workday's "My Academic Progress" ---------- #}
-    {% if progress and progress.overall %}
+    {% if progress is defined and progress and progress.overall %}
     {% set overall = progress.overall %}
     <section class="page-card picture-card" id="degree-picture">
         <div class="picture-top">
-            <h2>The bigger picture</h2>
+            <h2>Degree Progress</h2>
             <a href="/profile" aria-label="Sync Workday from your profile">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M9 5l7 7-7 7"/>

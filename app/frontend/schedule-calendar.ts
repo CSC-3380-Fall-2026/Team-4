@@ -124,9 +124,6 @@ const createCalendarEvent = (
 
 export const renderCalendarEvents = (): void => {
     const calendar = requiredElement("#schedule-calendar");
-    const calendarToggle = requiredElement<HTMLInputElement>(
-        "#schedule-calendar-toggle",
-    );
 
     calendar.querySelectorAll(".calendar-day").forEach((day) => {
         day.replaceChildren();
@@ -145,10 +142,7 @@ export const renderCalendarEvents = (): void => {
 
                 const card = createCalendarEvent(schedule, event);
 
-                if (
-                    schedule.id === scheduleState.selectedScheduleId
-                    && !calendarToggle.checked
-                ) {
+                if (scheduleState.hiddenScheduleIds.has(schedule.id)) {
                     card.classList.add("hidden");
                 }
 

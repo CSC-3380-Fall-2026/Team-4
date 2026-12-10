@@ -59,7 +59,7 @@
     </div>
 
     <div id="profile-footer">
-        {% set account_name = (profile.username or profile.email) if profile else 'Your account' %}
+        {% set account_name = profile.email if (profile and profile.email) else 'Your account' %}
 
         <div id="profile-info">
             <div class="profile-row">
@@ -72,21 +72,21 @@
                 {% endif %}
             </div>
 
-            {% if profile and profile.email %}
-                <p id="profile-email">{{ profile.email }}</p>
-            {% endif %}
-        </div>
+            <div class="profile-meta-row">
+                <p id="profile-email">{{ profile.email if (profile and profile.email) else '' }}</p>
 
-        <div class="account-links">
-            {% if account_active %}
-                <form method="post" action="/account/logout">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <button class="link-button" type="submit">Log out</button>
-                </form>
-            {% else %}
-                <a href="/login">Log in</a>
-                <a href="/signup">Sign up</a>
-            {% endif %}
+                <div class="account-links">
+                    {% if account_active %}
+                        <form method="post" action="/account/logout">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button class="link-button" type="submit">Log out</button>
+                        </form>
+                    {% else %}
+                        <a href="/login">Log in</a>
+                        <a href="/signup">Sign up</a>
+                    {% endif %}
+                </div>
+            </div>
         </div>
     </div>
 </nav>

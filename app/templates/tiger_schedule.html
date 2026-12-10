@@ -17,21 +17,9 @@
 
         {# the list is filled in by schedule-calendar.js with one line for each of your schedules #}
         <section class="legend-card">
+            <h3 class="legend-title">Your Schedules</h3>
             <ul id="schedule-categories" aria-label="Schedule categories"></ul>
         </section>
-
-        <div class="float-buttons">
-            <a href="/friends" aria-label="Share with friends">
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <circle cx="10" cy="8" r="4"/>
-                    <path d="M2.5 20c0-3.6 3.3-6 7.5-6s7.5 2.4 7.5 6z"/>
-                    <path d="M18.5 3.5v6M15.5 6.5h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/>
-                </svg>
-            </a>
-            <button id="add-event-button" type="button" aria-label="Add event">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg>
-            </button>
-        </div>
     </aside>
 </div>
 
@@ -40,9 +28,15 @@
     <p id="schedule-page-error" class="hidden text-sm text-red-700" role="alert"></p>
 
     <div class="events-top">
-        <div>
-            <h2>Schedule Events</h2>
-            <p class="card-sub">Manage events in the selected schedule.</p>
+        <div class="events-title-group">
+            <div>
+                <h2>Schedule Events</h2>
+                <p class="card-sub">Manage events in the selected schedule.</p>
+            </div>
+            <button id="add-event-button" type="button" class="page-button add-event-btn" aria-label="Add event">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg>
+                <span>Add Event</span>
+            </button>
         </div>
 
         <div id="schedule-form" class="events-controls">

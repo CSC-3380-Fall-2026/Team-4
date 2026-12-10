@@ -78,6 +78,11 @@ export const renderSchedulePicker = (): void => {
     const selectedSchedule = getSelectedSchedule();
     scheduleEditButton.disabled = !selectedSchedule;
 
+    // the one checkbox shows the selected schedule's own on/off state
+    calendarToggle.checked = !scheduleState.hiddenScheduleIds.has(
+        scheduleState.selectedScheduleId,
+    );
+
     if (!selectedSchedule) {
         return;
     }
@@ -108,7 +113,17 @@ export const initializeScheduleManagement = (
         renderSchedule();
     });
 
-    calendarToggle.addEventListener("change", renderSchedule);
+    calendarToggle.addEventListener("change", () => {
+        const id = scheduleState.selectedScheduleId;
+
+        if (calendarToggle.checked) {
+            scheduleState.hiddenScheduleIds.delete(id);
+        } else {
+            scheduleState.hiddenScheduleIds.add(id);
+        }
+
+        renderSchedule();
+    });
 
     scheduleAddButton.addEventListener("click", () => {
         scheduleForm.reset();
