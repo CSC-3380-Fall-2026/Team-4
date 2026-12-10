@@ -125,6 +125,10 @@
     overflow-y: auto;
 }
 
+.classes-card {
+    overflow-y: auto;
+}
+
 .classes-table {
     width: 100%;
     margin-top: 20px;
@@ -247,6 +251,13 @@
     letter-spacing: 0.4px;
 }
 
+.today-day {
+    display: block;
+    margin-top: 4px;
+    font-size: 7px;
+    letter-spacing: 0.4px;
+}
+
 .today-item {
     min-height: 40px;
     padding-left: 14px;
@@ -307,8 +318,9 @@
     display: flex;
     align-items: flex-end;
     gap: 38px;
-    height: 135px;
+    height: 160px;
     padding-left: 11px;
+    margin-top: 12px;
 }
 
 .growth-bar {
@@ -445,26 +457,12 @@
 }
 
 .catalog-search input::placeholder {
-    color: #b8afc6;
+    color: #68597d;
 }
 
-.catalog-search input:focus,
-.catalog-term:focus {
+.catalog-search input:focus {
     outline: none;
     border-color: var(--purple);
-}
-
-.catalog-term {
-    width: 180px;
-    padding: 0 30px;
-    appearance: none;
-    background: var(--card) url("tiger_chevron.svg") no-repeat 113px center;
-    border: 1px solid #e9e7ec;
-    border-radius: 3px;
-    color: var(--ink);
-    font-family: var(--body-font);
-    font-size: 12px;
-    cursor: pointer;
 }
 
 .my-plan-button {
@@ -498,25 +496,6 @@
     appearance: none;
     background: var(--track) url("tiger_chevron.svg") no-repeat 104px center;
     text-overflow: ellipsis;
-}
-
-.chip-credits {
-    width: 112px;
-}
-
-.chip-days {
-    width: 161px;
-}
-
-.chip-gold {
-    width: 182px;
-    background: var(--gold);
-    color: var(--ink);
-    font-weight: 500;
-}
-
-.chip-fits {
-    width: 172px;
 }
 
 .chip:focus-visible {
@@ -659,9 +638,10 @@
     font-size: 23px;
     line-height: 27px;
     color: var(--ink);
-    white-space: nowrap;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .course-text {
@@ -775,6 +755,12 @@
 .load-courses-btn {
     white-space: nowrap;
     font-size: 12px;
+}
+
+.projector-load {
+    display: flex;
+    align-items: center;
+    gap: 12px;
 }
 
 .soft-select-link {
@@ -1110,6 +1096,11 @@
     grid-template-columns: 736fr 371fr;
 }
 
+/* the degree card only shows after a Workday sync read the progress page */
+.planning-bottom.has-picture {
+    grid-template-columns: 736fr 371fr;
+}
+
 .picture-top {
     display: flex;
     justify-content: space-between;
@@ -1183,6 +1174,7 @@
     font-size: 10px;
 }
 
+
 /* =====================================================
    PROFILE
    ===================================================== */
@@ -1206,10 +1198,6 @@
 
 .profile-left .page-card {
     padding-bottom: 23px;
-}
-
-.profile-left .academic-card {
-    padding-bottom: 62px;
 }
 
 .profile-left .field-grid {
@@ -1241,32 +1229,6 @@
 
 .record-card textarea {
     min-height: 110px;
-}
-
-.privacy-card {
-    padding-bottom: 23px;
-}
-
-.privacy-card h2 {
-    margin-bottom: 48px;
-}
-
-.privacy-card .switch-row {
-    height: 77px;
-    padding: 16px 22px 0 0;
-    border-top: 1px solid var(--card-line);
-}
-
-.privacy-card h2 + .switch-row {
-    border-top: 0;
-}
-
-.privacy-card .switch-row input {
-    right: 22px;
-}
-
-.privacy-card .switch-row i {
-    margin-top: 2px;
 }
 
 .transcript-card {
@@ -1303,6 +1265,7 @@
     background: #d3c6e3;
 }
 
+/* the file input inside is visually hidden, so the label shows its focus */
 .upload-button:focus-within {
     outline: 2px solid var(--purple);
     outline-offset: 2px;
@@ -1386,6 +1349,62 @@
 
 .profile-actions .page-button {
     width: 148px;
+}
+
+.workday-card p {
+    margin-top: 12px;
+}
+
+.workday-card #workday-progress:empty {
+    margin-top: 0;
+}
+
+.workday-card #workday-last {
+    font-size: 12px;
+}
+
+.workday-card #workday-progress {
+    font-size: 12px;
+    color: var(--ink);
+}
+
+.workday-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.workday-card .page-button:disabled,
+.workday-card .secondary-button:disabled {
+    opacity: 0.6;
+    cursor: progress;
+}
+
+.term-gpa-table {
+    width: 100%;
+    margin: 16px 0 8px;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.term-gpa-table th {
+    padding: 0 0 6px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted-dark);
+}
+
+.term-gpa-table td {
+    padding: 10px 0;
+    border-top: 1px solid var(--card-line);
+}
+
+.term-gpa-table th:last-child,
+.term-gpa-table td:last-child {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
 }
 
 /* =====================================================
@@ -2001,7 +2020,7 @@
 }
 
 #friend-username::placeholder {
-    color: #b8afc6;
+    color: #68597d;
 }
 
 #friend-username:focus {
@@ -2070,7 +2089,7 @@
 }
 
 .friend-check:focus-visible {
-    outline: 2px solid var(--gold);
+    outline: 2px solid var(--purple);
     outline-offset: 2px;
 }
 
@@ -2310,10 +2329,14 @@
     border-top: 4px solid var(--purple);
     border-radius: 6px;
     box-shadow: 0 8px 20px rgba(42, 24, 70, 0.13), 0 2px 6px rgba(42, 24, 70, 0.08);
+    transition: background-color 150ms ease, border-color 150ms ease;
 }
 
+/* every card turns gold like the best match on hover, or when its button has keyboard focus */
 .plan-best,
-.plan-card.plan-best {
+.plan-card.plan-best,
+.plan-card:hover,
+.plan-card:focus-within {
     background: var(--gold);
     border: 0;
 }
@@ -2341,8 +2364,10 @@
     color: var(--muted);
 }
 
-.plan-best .plan-length {
-    color: #b08a3c;
+.plan-best .plan-length,
+.plan-card:hover .plan-length,
+.plan-card:focus-within .plan-length {
+    color: #6f5726;
 }
 
 .plan-button {
@@ -2359,10 +2384,18 @@
     text-decoration: none;
 }
 
-.plan-best .plan-button {
+.plan-best .plan-button,
+.plan-card:hover .plan-button,
+.plan-card:focus-within .plan-button {
     background: var(--purple);
     color: white;
     box-shadow: 0 2px 0 #4a2087;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .plan-card {
+        transition: none;
+    }
 }
 
 .plan-button:hover {
@@ -2510,5 +2543,17 @@
 
     .friends-tab {
         margin-right: 16px;
+    }
+
+    /* the bars are fixed width; let the gaps shrink so the card fits a phone */
+    .growth-bars {
+        justify-content: space-between;
+        gap: 8px;
+        padding-right: 11px;
+    }
+
+    /* every hour label does not fit on a phone, show every other one */
+    .overlap-hours span:nth-child(even) {
+        visibility: hidden;
     }
 }

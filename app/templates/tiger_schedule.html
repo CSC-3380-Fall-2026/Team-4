@@ -10,28 +10,10 @@
     </div>
 
     <aside class="schedule-side">
-        {% set window = connection.window if (connection is defined and connection) else none %}
-        <section class="window-card" id="connection-window" aria-labelledby="connection-title">
-            <p class="window-kicker">A WINDOW FOR CONNECTION</p>
-            {% if window %}
-                <h2 id="connection-title">{{ window.day }} looks good.</h2>
-                <p class="window-time">{{ window.time_text }}</p>
-                <p class="window-text">{{ window.people_text }} are all free for {{ window.minutes }} minutes.</p>
-                <a class="window-button" href="/friends">Make a plan</a>
-            {% elif connection is defined and connection is none %}
-                <h2 id="connection-title">Friends unavailable</h2>
-                <p class="window-text">Your friends' schedules could not be loaded right now. Try again in a moment.</p>
-                <a class="window-button" href="/friends">Open Friends</a>
-            {% elif connection is defined and connection and connection.sharing %}
-                <h2 id="connection-title">No overlap yet</h2>
-                <p class="window-text">You and the friends who shared a schedule have no free 30 minutes together on weekdays, 8 AM–5 PM.</p>
-                <a class="window-button" href="/friends">Compare schedules</a>
-            {% else %}
-                <h2 id="connection-title">Shared Free Time</h2>
-                <p class="window-text">When a friend shares a schedule with you, the best time to meet shows up here.</p>
-                <a class="window-button" href="/friends">Compare schedules</a>
-            {% endif %}
-        </section>
+        {# worked out from the schedules friends shared with you (see tiger_free_time.connection_summary) #}
+        {% with card_style = "window" %}
+            {% include "components/connection_card.html" %}
+        {% endwith %}
 
         {# the list is filled in by schedule-calendar.js with one line for each of your schedules #}
         <section class="legend-card">
@@ -127,21 +109,9 @@
     </div>
 </section>
 {% endblock %}
-
 {% block scripts %}
-    <script>
-        // put the purple box on today's date like the figma (0 = Monday in our grid)
-        var todayIndex = (new Date().getDay() + 6) % 7;
-        var todayHeading = document.querySelector('[data-heading-day="' + todayIndex + '"]');
-        if (todayHeading) {
-            todayHeading.classList.add("today");
-        }
-    </script>
-    <script src="{{ url_for('static', path='/js/schedule-data.js') }}?v=6" defer></script>
-    <script src="{{ url_for('static', path='/js/schedule-ui.js') }}?v=1" defer></script>
-    <script src="{{ url_for('static', path='/js/schedule-calendar.js') }}?v=4" defer></script>
-    <script src="{{ url_for('static', path='/js/schedule-events.js') }}?v=5" defer></script>
-    <script src="{{ url_for('static', path='/js/schedule-management.js') }}?v=3" defer></script>
-    <script src="{{ url_for('static', path='/js/schedule-comparison.js') }}?v=3" defer></script>
-    <script src="{{ url_for('static', path='/js/schedule.js') }}?v=9" defer></script>
+    <script
+        type="module"
+        src="{{ url_for('static', path='/js/schedule.js') }}?v=ts1"
+    ></script>
 {% endblock %}

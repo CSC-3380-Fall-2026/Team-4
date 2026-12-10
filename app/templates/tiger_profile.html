@@ -15,7 +15,6 @@
     {{ show_message("error", "Academic information unavailable", "Your account is signed in, but saved academic information could not be loaded. Saving now could overwrite it, so please try again later.", "/profile", "Try again") }}
 {% endif %}
 
-{% set name_parts = (profile.username or '').split(' ') %}
 <form method="post" action="/profile/transcript" id="transcript-form" enctype="multipart/form-data" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 </form>
@@ -23,76 +22,16 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
     <div class="profile-left">
-        <section class="page-card">
-            <h2>Personal Information</h2>
-
-            <div class="field-grid">
-                <div class="form-field">
-                    <label for="first-name">First name</label>
-                    <input id="first-name" type="text" value="{{ name_parts[0] }}" placeholder="Alex" autocomplete="given-name">
-                </div>
-                <div class="form-field">
-                    <label for="last-name">Last name</label>
-                    <input id="last-name" type="text" value="{{ name_parts[1:] | join(' ') }}" placeholder="Morgan" autocomplete="family-name">
-                </div>
-
-                <div class="form-field">
-                    <label for="email">University email</label>
-                    <input id="email" type="email" value="{{ profile.email }}" readonly>
-                </div>
-                <div class="form-field">
-                    <label for="timezone">Timezone</label>
-                    <select id="timezone">
-                        <option>Eastern Time (US &amp; Canada)</option>
-                        <option>Central Time (US &amp; Canada)</option>
-                        <option>Mountain Time (US &amp; Canada)</option>
-                        <option>Pacific Time (US &amp; Canada)</option>
-                    </select>
-                </div>
-            </div>
-        </section>
-
-        <section class="page-card academic-card">
-            <h2>Academic Information</h2>
-
-            <div class="field-grid">
-                <div class="form-field">
-                    <label for="university">University</label>
-                    <input id="university" type="text" placeholder="Northwood University">
-                </div>
-                <div class="form-field">
-                    <label for="degree">Degree program</label>
-                    <select id="degree">
-                        <option>B.S. Computer Science</option>
-                        <option>B.S. Computer Engineering</option>
-                        <option>B.S. Mathematics</option>
-                    </select>
-                </div>
-
-                <div class="form-field">
-                    <label for="graduation">Expected graduation</label>
-                    <select id="graduation">
-                        <option>May 2027</option>
-                        <option>December 2027</option>
-                        <option>May 2028</option>
-                    </select>
-                </div>
-                <div class="form-field">
-                    <label for="scale">Grading scale</label>
-                    <select id="scale">
-                        <option>4.0 scale</option>
-                        <option>4.3 scale</option>
-                    </select>
-                </div>
-            </div>
-        </section>
-
-        {# ---------- not in the figma: the fields the backend really saves ---------- #}
         {% if not profile.data_error %}
         <section class="page-card record-card">
             <h2>Academic Record</h2>
 
             <div class="field-grid">
+                <div class="form-field field-wide">
+                    <label for="email">University email</label>
+                    <input id="email" type="email" value="{{ profile.email }}" readonly>
+                </div>
+
                 <div class="form-field field-wide">
                     <label for="username">Username</label>
                     <input id="username" name="username" value="{{ form.username if (form is defined and form) else (profile.username or '') }}" maxlength="40"
@@ -153,35 +92,7 @@
         </section>
         {% endif %}
 
-        <section class="page-card privacy-card">
-            <h2>Privacy Settings</h2>
-
-            <label class="switch-row">
-                <span>
-                    <strong>Share availability</strong>
-                    <small>Friends can find free time with you.</small>
-                </span>
-                <input type="checkbox" checked>
-                <i aria-hidden="true"></i>
-            </label>
-            <label class="switch-row">
-                <span>
-                    <strong>Share event details</strong>
-                    <small>Show event titles and locations.</small>
-                </span>
-                <input type="checkbox">
-                <i aria-hidden="true"></i>
-            </label>
-            <label class="switch-row">
-                <span>
-                    <strong>Show academic progress</strong>
-                    <small>Make grades and GPA visible.</small>
-                </span>
-                <input type="checkbox">
-                <i aria-hidden="true"></i>
-            </label>
-        </section>
-
+        {# the upload belongs to #transcript-form above; it fills the record card for review #}
         <section class="page-card transcript-card">
             <h2>Upload Transcript</h2>
 

@@ -20,8 +20,8 @@
     --lilac-soft: #ded4e8;
     --track: #ded7e6;
     --ink: #2a1846;
-    --muted: #a9a0b8;
-    --muted-dark: #7d7190;
+    --muted: #615673;
+    --muted-dark: #554a66;
     --heading-font: "Barlow Condensed", "Arial Narrow", sans-serif;
     --body-font: "Inter", Arial, sans-serif;
     --sidebar-width: 224px;
@@ -181,7 +181,7 @@ h3 {
     height: 28px;
     border-radius: 7px;
     background: #d7d7d7;
-    color: #6953a1;
+    color: var(--purple);
     font-size: 11px;
     font-weight: 600;
 }
@@ -384,7 +384,7 @@ h3 {
     height: 44px;
     padding: 0 26px;
     background: var(--lilac-soft);
-    color: #9a80c9;
+    color: var(--purple);
     border: 0;
     border-radius: 3px;
     font-family: var(--body-font);
@@ -416,13 +416,34 @@ h3 {
     text-decoration: underline;
 }
 
+/* one focus ring everywhere: purple on the light pages, gold on the dark sidebar */
+:focus-visible,
 .page-button:focus-visible,
 .secondary-button:focus-visible,
 .text-link:focus-visible,
-.nav-link:focus-visible,
 .auth-button:focus-visible {
-    outline: 2px solid var(--gold);
+    outline: 2px solid var(--purple);
     outline-offset: 2px;
+}
+
+.dashboard-nav :focus-visible,
+.auth-left :focus-visible {
+    outline-color: var(--gold);
+}
+
+.nav-link:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: -2px;
+}
+
+.nav-link.active:focus-visible {
+    outline-color: var(--sidebar);
+}
+
+.page-button:disabled,
+.secondary-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
 /* ---------- form fields ---------- */
@@ -460,14 +481,18 @@ h3 {
 
 .form-field input:focus,
 .form-field select:focus,
-.form-field textarea:focus {
+.form-field textarea:focus,
+.account-form .form-field input:focus {
     outline: none;
     border-color: var(--purple);
+    box-shadow: 0 0 0 1px var(--purple);
 }
 
+::placeholder,
 .form-field input::placeholder,
 .form-field textarea::placeholder {
-    color: #b8afc6;
+    color: #68597d;
+    opacity: 1;
 }
 
 .field-grid {
@@ -567,7 +592,7 @@ h3 {
 }
 
 .switch-row input:focus-visible + i {
-    outline: 2px solid var(--gold);
+    outline: 2px solid var(--purple);
     outline-offset: 2px;
 }
 
@@ -960,5 +985,23 @@ h3 {
 
     .field-grid {
         grid-template-columns: 1fr;
+    }
+
+    .top-bar {
+        gap: 16px;
+        padding: 0 16px;
+    }
+
+    .top-bar-right {
+        width: auto;
+        padding-left: 16px;
+    }
+
+    .top-semester {
+        margin-right: 0;
+    }
+
+    .top-semester-dark {
+        position: static;
     }
 }
